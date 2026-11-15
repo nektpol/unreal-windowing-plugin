@@ -14,6 +14,7 @@ class UUserWidget;
 class UWpWindowingSubsystem;
 class FWpNativeWindowHost;
 class UWpDockWorkspace;
+class FWpHeaderAppearanceState;
 class SBox;
 struct FWpWindowRuntimeEntry;
 struct FWpDockGroup;
@@ -42,6 +43,7 @@ public:
 	FWpWindowResult UndockGroup(const FGuid& SessionId, FGuid GroupId);
 	FWpWindowResult DockGroup(const FGuid& SessionId, FGuid GroupId);
 	FWpWindowPresentation GetWindowPresentation(const FGuid& SessionId, FWpWindowHandle Handle) const;
+	TSharedRef<FWpHeaderAppearanceState> GetHeaderAppearanceState(const FGuid& SessionId);
 	void BeginSessionShutdown(const FGuid& SessionId);
 	void Shutdown();
 
@@ -86,6 +88,7 @@ private:
 	void EmitPresentationChanged(const FGuid& SessionId, FGuid Id);
 
 	TMap<FGuid, TWeakObjectPtr<UWpDockWorkspace>> DockWorkspaces;
+	TMap<FGuid, TSharedPtr<FWpHeaderAppearanceState>> HeaderAppearances;
 	TMap<FGuid, TSharedPtr<FWpDockGroup>> DockGroups;
 	TArray<TUniquePtr<FWpNativeWindowHost>> RetiringDockHosts;
 	bool bMovingDockPresentation = false;

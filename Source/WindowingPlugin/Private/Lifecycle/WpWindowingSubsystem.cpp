@@ -6,6 +6,7 @@
 #include "WindowingPlugin.h"
 #include "Lifecycle/WpWindowLifetimeService.h"
 #include "WpDockWorkspace.h"
+#include "Presentation/WpHeaderAppearanceState.h"
 
 static FWpWindowLifetimeService* WpGetWindowLifetimeService()
 {
@@ -59,6 +60,41 @@ void UWpWindowingSubsystem::Deinitialize()
 
 	SessionId.Invalidate();
 	Super::Deinitialize();
+}
+
+FWpHeaderAppearance UWpWindowingSubsystem::GetHeaderAppearance() const
+{
+	if (!IsInGameThread() || bDeinitializing || !SessionId.IsValid() || IsEngineExitRequested())
+	{
+		return {};
+	}
+	if (auto* Service = WpGetWindowLifetimeService())
+	{
+		return Service->GetHeaderAppearanceState(SessionId)->Get();
+	}
+	return {};
+}
+
+FWpWindowResult UWpWindowingSubsystem::SetHeaderAppearance(const FWpHeaderAppearance& Appearance)
+{
+	if (!IsInGameThread())
+	{
+		return WpWindowingSubsystemPrivate::WrongThread();
+	}
+	if (bDeinitializing || !SessionId.IsValid() || IsEngineExitRequested())
+	{
+		return WpWindowingSubsystemPrivate::Unavailable();
+	}
+	if (auto* Service = WpGetWindowLifetimeService())
+	{
+		return Service->GetHeaderAppearanceState(SessionId)->Apply(Appearance);
+	}
+	return WpWindowingSubsystemPrivate::Unavailable();
+}
+
+FWpWindowResult UWpWindowingSubsystem::ResetHeaderAppearance()
+{
+	return SetHeaderAppearance(FWpHeaderAppearance{});
 }
 
 FWpWindowResult UWpWindowingSubsystem::OpenWidgetWindow(TSubclassOf<UUserWidget> WidgetClass, const FWpWindowCreateOptions& Options,

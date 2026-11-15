@@ -16,6 +16,7 @@
 #include "WpWindowingSubsystem.h"
 #include "Docking/WpDockGroup.h"
 #include "WpDockWorkspace.h"
+#include "Presentation/WpHeaderAppearanceState.h"
 
 namespace
 {
@@ -502,11 +503,23 @@ void FWpWindowLifetimeService::Drain()
     DrainDockHosts();
 }
 
+TSharedRef<FWpHeaderAppearanceState> FWpWindowLifetimeService::GetHeaderAppearanceState(const FGuid& SessionId)
+{
+    check(IsInGameThread());
+    TSharedPtr<FWpHeaderAppearanceState>& State = HeaderAppearances.FindOrAdd(SessionId);
+    if (!State)
+    {
+        State = MakeShared<FWpHeaderAppearanceState>();
+    }
+    return State.ToSharedRef();
+}
+
 void FWpWindowLifetimeService::BeginSessionShutdown(const FGuid& SessionId)
 {
     check(IsInGameThread());
     FocusObservers.Remove(SessionId);
     DockWorkspaces.Remove(SessionId);
+    HeaderAppearances.Remove(SessionId);
     if (bShuttingDown)
     {
         return;
@@ -538,6 +551,7 @@ void FWpWindowLifetimeService::Shutdown()
     bShuttingDown = true;
     FocusObservers.Reset();
     DockWorkspaces.Reset();
+    HeaderAppearances.Reset();
     {
         TGuardValue<int32> Operation(OperationDepth, OperationDepth + 1);
         TArray<FGuid> Ids;

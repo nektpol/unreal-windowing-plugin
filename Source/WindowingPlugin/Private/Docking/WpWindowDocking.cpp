@@ -933,7 +933,7 @@ FWpDockFrame FWpWindowLifetimeService::BuildPanelFrame(
         };
     }
 
-    FWpDockFrame Frame = WpBuildDockFrame(Title, FrameContent,
+    FWpDockFrame Frame = WpBuildDockFrame(GetHeaderAppearanceState(SessionId), Title, FrameContent,
         FSimpleDelegate::CreateLambda([GetService, SessionId, Handle]
         {
             if (auto* Service = GetService())
@@ -1142,7 +1142,7 @@ FWpDockFrame FWpWindowLifetimeService::BuildGroupFrame(
         return Edge ? Cast<UWpDockLayoutPanel>(Edge->GetParent()) : nullptr;
     };
 
-    FWpDockFrame Frame = WpBuildDockFrame(TAttribute<FText>::CreateLambda([WithGroup]
+    FWpDockFrame Frame = WpBuildDockFrame(GetHeaderAppearanceState(SessionId), TAttribute<FText>::CreateLambda([WithGroup]
         {
             FText Title;
             WithGroup([&](auto&, const auto& Group) { Title = Group.Title; });

@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "WpWindowTypes.h"
+#include "WpHeaderAppearance.h"
 #include "WpWindowingSubsystem.generated.h"
 
 class UUserWidget;
@@ -79,6 +80,15 @@ public:
 
 	UFUNCTION(BlueprintPure, Category="Windowing")
 	FWpWindowPresentation GetWindowPresentation(FWpWindowHandle Handle) const;
+
+	UFUNCTION(BlueprintPure, Category="Windowing|Header")
+	FWpHeaderAppearance GetHeaderAppearance() const;
+
+	UFUNCTION(BlueprintCallable, Category="Windowing|Header")
+	FWpWindowResult SetHeaderAppearance(const FWpHeaderAppearance& Appearance);
+
+	UFUNCTION(BlueprintCallable, Category="Windowing|Header")
+	FWpWindowResult ResetHeaderAppearance();
 
 	UFUNCTION(BlueprintPure, Category="Windowing")
 	FWpWindowFocusSnapshot GetWindowFocus() const;

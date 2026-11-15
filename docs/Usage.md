@@ -27,3 +27,13 @@ To undock a grouped panel, drag its managed title into the registered workspace 
 Once a docker contains a panel, drag the grey line on the edge facing **Center** to resize the whole region. For a Top docker, drag its bottom edge up or down. Drag the line between expanded panels to resize the panels within their group. Both lines are 2 Slate units wide, with a 6-unit drag target. Scroll along the group's axis when the panels need more space. Use **Expand Right** or **Restore Right Corner** in the docked Top group's Settings to choose which edge owns the top-right corner.
 
 In Blueprint, call **Nest Adjacent Dock Panels** with two neighboring panel handles in the same split to create a child split on the perpendicular axis. The group keeps the existing panel widgets, handles, and order. Floating the group and returning it preserves the nested layout.
+
+## Style managed headers at runtime
+
+Get the **Wp Windowing Subsystem** from your GameInstance and call **Get Header Appearance**. Use **Set Members in Wp Header Appearance** on a copy to change the fields you need, then pass the copy to **Set Header Appearance**. For example, set **Bar Color** to an opaque blue, **Title Size** to 18, and **Button Size** to 32. Check the returned result code and display its message if the settings were rejected.
+
+The profile applies to the plugin's panel and group headers in that GameInstance, including docked and floating windows that are already open. It controls the bar background, title font and color, control icon color, minimum height, padding, button size and spacing, and icon size. The size fields use Slate units. Allow at least four units between icon and button sizes, and keep the bar color alpha at 1.
+
+Leave **Title Font** empty to use the default font, or select a Runtime Font asset. Include any selectable font assets in the packaged build. For example, store references in a cooked asset used by your settings UI, or configure the cooker to include the font directory.
+
+Call **Reset Header Appearance** to restore the defaults during play. The profile lasts for the current GameInstance. The widget's own design controls its content styling, and Windows draws the native caption.
