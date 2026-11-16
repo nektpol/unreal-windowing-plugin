@@ -38,4 +38,8 @@ Leave **Title Font** empty to use the default font, or select a Runtime Font ass
 
 To set the gear, collapse/expand, and close button backgrounds, enable **Override Button Colors** and set **Button Normal Color**, **Button Hovered Color**, and **Button Pressed Color** on the appearance profile. Turn the override off to restore the default button style while keeping the other settings. Disabled controls use the Slate disabled style.
 
-Call **Reset Header Appearance** to restore the defaults during play. The profile lasts for the current GameInstance. The widget's own design controls its content styling, and Windows draws the native caption.
+Call **Reset Header Appearance** to restore the defaults during play. Use **Save Header Appearance** to write the current profile to the project's Saved directory at `Saved/WindowingPlugin/HeaderAppearance.json`.
+
+Call **Load Header Appearance** during play or once in your startup graph to apply the saved profile to the current GameInstance. If the file is missing, load applies the defaults. If the file or its font cannot be loaded, the current appearance stays in place and the result reports the error. Applying or resetting changes the live profile. Save to store those changes for the next launch.
+
+The widget's own design controls its content styling, and Windows draws the native caption.

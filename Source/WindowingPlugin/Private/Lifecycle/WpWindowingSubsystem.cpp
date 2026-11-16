@@ -7,6 +7,7 @@
 #include "Lifecycle/WpWindowLifetimeService.h"
 #include "WpDockWorkspace.h"
 #include "Presentation/WpHeaderAppearanceState.h"
+#include "Presentation/WpHeaderAppearanceStorage.h"
 
 static FWpWindowLifetimeService* WpGetWindowLifetimeService()
 {
@@ -95,6 +96,54 @@ FWpWindowResult UWpWindowingSubsystem::SetHeaderAppearance(const FWpHeaderAppear
 FWpWindowResult UWpWindowingSubsystem::ResetHeaderAppearance()
 {
 	return SetHeaderAppearance(FWpHeaderAppearance{});
+}
+
+FWpWindowResult UWpWindowingSubsystem::SaveHeaderAppearance()
+{
+	if (!IsInGameThread())
+	{
+		return WpWindowingSubsystemPrivate::WrongThread();
+	}
+	if (bDeinitializing || !SessionId.IsValid() || IsEngineExitRequested())
+	{
+		return WpWindowingSubsystemPrivate::Unavailable();
+	}
+	if (auto* Service = WpGetWindowLifetimeService())
+	{
+		const auto State = Service->GetHeaderAppearanceState(SessionId);
+		return WpHeaderAppearanceStorage::Save(WpHeaderAppearanceStorage::DefaultPath(), State->Get());
+	}
+	return WpWindowingSubsystemPrivate::Unavailable();
+}
+
+FWpWindowResult UWpWindowingSubsystem::LoadHeaderAppearance()
+{
+	if (!IsInGameThread())
+	{
+		return WpWindowingSubsystemPrivate::WrongThread();
+	}
+	if (bDeinitializing || !SessionId.IsValid() || IsEngineExitRequested() || !WpGetWindowLifetimeService())
+	{
+		return WpWindowingSubsystemPrivate::Unavailable();
+	}
+
+	FWpHeaderAppearance Profile;
+	const FWpWindowResult Loaded = WpHeaderAppearanceStorage::Load(WpHeaderAppearanceStorage::DefaultPath(), Profile);
+	if (Loaded.Code == EWpWindowResultCode::NotFound)
+	{
+		FWpWindowResult Result = ResetHeaderAppearance();
+		if (Result.IsSuccess())
+		{
+			Result.Message = TEXT("No saved header appearance. Applied defaults.");
+		}
+		return Result;
+	}
+	if (!Loaded.IsSuccess())
+	{
+		return Loaded;
+	}
+
+	return SetHeaderAppearance(Profile);
 }
 
 FWpWindowResult UWpWindowingSubsystem::OpenWidgetWindow(TSubclassOf<UUserWidget> WidgetClass, const FWpWindowCreateOptions& Options,

@@ -90,6 +90,12 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Windowing|Header")
 	FWpWindowResult ResetHeaderAppearance();
 
+	UFUNCTION(BlueprintCallable, Category="Windowing|Header")
+	FWpWindowResult SaveHeaderAppearance();
+
+	UFUNCTION(BlueprintCallable, Category="Windowing|Header")
+	FWpWindowResult LoadHeaderAppearance();
+
 	UFUNCTION(BlueprintPure, Category="Windowing")
 	FWpWindowFocusSnapshot GetWindowFocus() const;
 
