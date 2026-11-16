@@ -36,4 +36,6 @@ The profile applies to the plugin's panel and group headers in that GameInstance
 
 Leave **Title Font** empty to use the default font, or select a Runtime Font asset. Include any selectable font assets in the packaged build. For example, store references in a cooked asset used by your settings UI, or configure the cooker to include the font directory.
 
+To set the gear, collapse/expand, and close button backgrounds, enable **Override Button Colors** and set **Button Normal Color**, **Button Hovered Color**, and **Button Pressed Color** on the appearance profile. Turn the override off to restore the default button style while keeping the other settings. Disabled controls use the Slate disabled style.
+
 Call **Reset Header Appearance** to restore the defaults during play. The profile lasts for the current GameInstance. The widget's own design controls its content styling, and Windows draws the native caption.

@@ -1,10 +1,14 @@
-﻿// Developed by Neko Creative Technologies
+// Developed by Neko Creative Technologies
 
 #pragma once
 
+#include "Brushes/SlateRoundedBoxBrush.h"
 #include "Engine/Font.h"
 #include "Fonts/SlateFontInfo.h"
+#include "Layout/Children.h"
+#include "Styling/AppStyle.h"
 #include "Styling/CoreStyle.h"
+#include "Styling/SlateTypes.h"
 #include "UObject/StrongObjectPtr.h"
 #include "Widgets/SWidget.h"
 #include "WpHeaderAppearance.h"
@@ -33,6 +37,18 @@ public:
         HeaderWidgets.Add(Header);
     }
 
+    const FButtonStyle& GetButtonStyle()
+    {
+        if (!ButtonStyle.IsSet())
+        {
+            DefaultButtonStyle = FAppStyle::Get().GetWidgetStyle<FComboButtonStyle>("ComboButton").ButtonStyle;
+            DefaultButtonStyle.SetNormalPadding(FMargin(0.f)).SetPressedPadding(FMargin(0.f));
+            ButtonStyle.Emplace(DefaultButtonStyle);
+            RefreshButtonColors();
+        }
+        return ButtonStyle.GetValue();
+    }
+
     FWpWindowResult Apply(const FWpHeaderAppearance& Proposed)
     {
         FWpWindowResult Result;
@@ -56,6 +72,14 @@ public:
             return Result;
         }
 
+        if (!IsColorValid(Proposed.ButtonNormalColor) ||
+            !IsColorValid(Proposed.ButtonHoveredColor) ||
+            !IsColorValid(Proposed.ButtonPressedColor))
+        {
+            Result.Message = TEXT("Use button color channels between zero and one.");
+            return Result;
+        }
+
         UFont* LoadedFont = nullptr;
         if (!Proposed.TitleFont.IsNull())
         {
@@ -69,12 +93,17 @@ public:
 
         ResolvedTitleFont.Reset(LoadedFont);
         Current = Proposed;
+        if (ButtonStyle.IsSet())
+        {
+            RefreshButtonColors();
+        }
         HeaderWidgets.RemoveAllSwap([](const TWeakPtr<SWidget>& Weak) { return !Weak.IsValid(); });
         for (const auto& Weak : HeaderWidgets)
         {
             if (const auto Header = Weak.Pin())
             {
                 Header->Invalidate(EInvalidateWidgetReason::Layout);
+                InvalidateHeaderPaint(*Header);
             }
         }
         Result.Code = EWpWindowResultCode::Success;
@@ -82,6 +111,35 @@ public:
     }
 
 private:
+    void RefreshButtonColors()
+    {
+        FButtonStyle& Style = ButtonStyle.GetValue();
+        if (!Current.bOverrideButtonColors)
+        {
+            Style.SetNormal(DefaultButtonStyle.Normal)
+                .SetHovered(DefaultButtonStyle.Hovered)
+                .SetPressed(DefaultButtonStyle.Pressed);
+            return;
+        }
+
+        constexpr float CornerRadius = 4.f;
+        constexpr float OutlineWidth = 1.f;
+        const FLinearColor Outline(0.13f, 0.13f, 0.13f, 1.f);
+        Style.SetNormal(FSlateRoundedBoxBrush(Current.ButtonNormalColor, CornerRadius, Outline, OutlineWidth))
+            .SetHovered(FSlateRoundedBoxBrush(Current.ButtonHoveredColor, CornerRadius, Outline, OutlineWidth))
+            .SetPressed(FSlateRoundedBoxBrush(Current.ButtonPressedColor, CornerRadius, Outline, OutlineWidth));
+    }
+
+    static void InvalidateHeaderPaint(SWidget& Widget)
+    {
+        Widget.Invalidate(EInvalidateWidgetReason::Paint);
+        FChildren* Children = Widget.GetChildren();
+        for (int32 Index = 0; Index < Children->Num(); ++Index)
+        {
+            InvalidateHeaderPaint(Children->GetChildAt(Index).Get());
+        }
+    }
+
     static bool IsInRange(float Value, float Minimum, float Maximum)
     {
         return FMath::IsFinite(Value) && Value >= Minimum && Value <= Maximum;
@@ -96,4 +154,6 @@ private:
     FWpHeaderAppearance Current;
     TStrongObjectPtr<UFont> ResolvedTitleFont;
     TArray<TWeakPtr<SWidget>> HeaderWidgets;
+    FButtonStyle DefaultButtonStyle;
+    TOptional<FButtonStyle> ButtonStyle;
 };

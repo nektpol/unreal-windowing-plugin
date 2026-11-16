@@ -45,4 +45,16 @@ struct WINDOWINGPLUGIN_API FWpHeaderAppearance
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Windowing|Header")
 	float IconSize = 14.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Windowing|Header")
+	bool bOverrideButtonColors = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Windowing|Header", meta=(EditCondition="bOverrideButtonColors"))
+	FLinearColor ButtonNormalColor = FLinearColor(0.035f, 0.035f, 0.035f, 1.f);
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Windowing|Header", meta=(EditCondition="bOverrideButtonColors"))
+	FLinearColor ButtonHoveredColor = FLinearColor(0.085f, 0.085f, 0.085f, 1.f);
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Windowing|Header", meta=(EditCondition="bOverrideButtonColors"))
+	FLinearColor ButtonPressedColor = FLinearColor(0.13f, 0.13f, 0.13f, 1.f);
 };

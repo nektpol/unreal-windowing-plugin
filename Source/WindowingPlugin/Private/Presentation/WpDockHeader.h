@@ -1,4 +1,4 @@
-﻿// Developed by Neko Creative Technologies
+// Developed by Neko Creative Technologies
 
 #pragma once
 
@@ -102,13 +102,7 @@ inline FWpDockFrame WpBuildDockFrame(
 {
     // Each paint covers the native back buffer before blending the glyph edges.
     static const FSlateColorBrush HeaderBackground(FLinearColor::White);
-    // The wrapper sets the button size. Reserve its interior for the glyph.
-    static const FButtonStyle HeaderButtonStyle = []
-    {
-        FButtonStyle Style = FAppStyle::Get().GetWidgetStyle<FComboButtonStyle>("ComboButton").ButtonStyle;
-        Style.SetNormalPadding(FMargin(0.f)).SetPressedPadding(FMargin(0.f));
-        return Style;
-    }();
+    const FButtonStyle& HeaderButtonStyle = Appearance->GetButtonStyle();
 
     const auto MakeIcon = [Appearance](TAttribute<FText> Glyph) -> TSharedRef<SWidget>
     {
