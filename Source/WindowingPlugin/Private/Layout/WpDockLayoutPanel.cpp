@@ -114,6 +114,12 @@ public:
         return Local.X >= 0.0 && Local.Y >= 0.0 && Local.X < Center.Size.X && Local.Y < Center.Size.Y;
     }
 
+    void GetPreferredDockSizes(FVector2D& OutSideWidths, FVector2D& OutRowHeights) const
+    {
+        OutSideWidths = FVector2D(NonNegative(Preferred.Left), NonNegative(Preferred.Right));
+        OutRowHeights = FVector2D(NonNegative(Preferred.Top), NonNegative(Preferred.Bottom));
+    }
+
     FReply OnDragOver(const FGeometry& Geometry, const FDragDropEvent& Event) override
     {
         const auto Operation = Event.GetOperationAs<FWpDockDragOperation>();
@@ -517,6 +523,17 @@ void UWpDockLayoutPanel::ReleaseSlateResources(bool bReleaseChildren)
 bool UWpDockLayoutPanel::DoesTopOwnRightCorner() const
 {
     return bTopOwnsRightCorner;
+}
+
+void UWpDockLayoutPanel::GetPreferredDockSizes(FVector2D& OutSideWidths, FVector2D& OutRowHeights) const
+{
+    if (LayoutPanel)
+    {
+        LayoutPanel->GetPreferredDockSizes(OutSideWidths, OutRowHeights);
+        return;
+    }
+    OutSideWidths = FVector2D(NonNegative(PreferredSideWidths.X), NonNegative(PreferredSideWidths.Y));
+    OutRowHeights = FVector2D(NonNegative(PreferredRowHeights.X), NonNegative(PreferredRowHeights.Y));
 }
 
 bool UWpDockLayoutPanel::IsPointInCenter(FVector2D Screen) const

@@ -6,6 +6,7 @@
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "WpWindowTypes.h"
 #include "WpHeaderAppearance.h"
+#include "WpWorkspaceLayoutSnapshot.h"
 #include "WpWindowingSubsystem.generated.h"
 
 class UUserWidget;
@@ -47,6 +48,9 @@ public:
 
 	UFUNCTION(BlueprintPure, Category="Windowing|Layout")
 	FName GetWindowLayoutKey(FWpWindowHandle Handle) const;
+
+	UFUNCTION(BlueprintCallable, Category="Windowing|Layout")
+	FWpWindowResult CaptureWorkspaceLayout(FWpWorkspaceLayoutSnapshot& OutSnapshot) const;
 
 	UFUNCTION(BlueprintCallable, Category="Windowing",
 		meta=(DisplayName="Open Panel Window", DeterminesOutputType="WidgetClass", DynamicOutputParam="OutWidget"))

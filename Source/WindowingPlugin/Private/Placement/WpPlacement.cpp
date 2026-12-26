@@ -198,6 +198,36 @@ bool WpPlacement::IsNormal(void* NativeHandle)
 #endif
 }
 
+#if PLATFORM_WINDOWS
+namespace
+{
+    bool CaptureScreenBounds(HWND Window, const RECT& Bounds, const MONITORINFO& Monitor,
+        bool bMaximized, FWpPlacementSnapshot& Out)
+    {
+        FWpPlacementSnapshot Candidate;
+        Candidate.Normal = FIntRect(Bounds.left, Bounds.top, Bounds.right, Bounds.bottom);
+        const RECT& WorkArea = Monitor.rcWork;
+        Candidate.WorkArea = FIntRect(WorkArea.left, WorkArea.top, WorkArea.right, WorkArea.bottom);
+        Candidate.Dpi = static_cast<int32>(::GetDpiForWindow(Window));
+        Candidate.bMaximized = bMaximized;
+        if (!ValidSnapshot(Candidate))
+        {
+            return false;
+        }
+        for (const FWpPlacementMonitor& Display : WpPlacement::ReadMonitors())
+        {
+            if (Display.WorkArea == Candidate.WorkArea)
+            {
+                Candidate.MonitorId = Display.Id;
+                break;
+            }
+        }
+        Out = MoveTemp(Candidate);
+        return true;
+    }
+}
+#endif
+
 bool WpPlacement::Capture(void* NativeHandle, FWpPlacementSnapshot& InOut)
 {
 #if PLATFORM_WINDOWS
@@ -228,24 +258,44 @@ bool WpPlacement::Capture(void* NativeHandle, FWpPlacementSnapshot& InOut)
         return false;
     }
 
-    FWpPlacementSnapshot Candidate;
-    Candidate.Normal = FIntRect(Native.left, Native.top, Native.right, Native.bottom);
-    Candidate.WorkArea = FIntRect(Info.rcWork.left, Info.rcWork.top, Info.rcWork.right, Info.rcWork.bottom);
-    Candidate.Dpi = static_cast<int32>(::GetDpiForWindow(Window));
-    if (!ValidSnapshot(Candidate))
+    return CaptureScreenBounds(Window, Native, Info, false, InOut);
+#else
+    return false;
+#endif
+}
+
+bool WpPlacement::CaptureLayout(void* NativeHandle, FWpPlacementSnapshot& Out)
+{
+#if PLATFORM_WINDOWS
+    HWND Window = static_cast<HWND>(NativeHandle);
+    if (!Window)
     {
         return false;
     }
-    for (const FWpPlacementMonitor& Display : ReadMonitors())
+    const bool bMaximized = ::IsZoomed(Window);
+    if (!bMaximized && !::IsIconic(Window))
     {
-        if (Display.WorkArea == Candidate.WorkArea)
-        {
-            Candidate.MonitorId = Display.Id;
-            break;
-        }
+        return Capture(Window, Out);
     }
-    InOut = MoveTemp(Candidate);
-    return true;
+
+    WINDOWPLACEMENT Placement{};
+    Placement.length = sizeof(Placement);
+    MONITORINFO Info{};
+    Info.cbSize = sizeof(Info);
+    const HMONITOR Monitor = ::MonitorFromWindow(Window, MONITOR_DEFAULTTONEAREST);
+    if (!Monitor || !::GetMonitorInfoW(Monitor, &Info) || !::GetWindowPlacement(Window, &Placement))
+    {
+        return false;
+    }
+
+    // Windows reports normal bounds in workspace coordinates for regular top-level windows.
+    RECT Bounds = Placement.rcNormalPosition;
+    if ((::GetWindowLongPtrW(Window, GWL_EXSTYLE) & WS_EX_TOOLWINDOW) == 0)
+    {
+        ::OffsetRect(&Bounds, Info.rcWork.left - Info.rcMonitor.left, Info.rcWork.top - Info.rcMonitor.top);
+    }
+    return CaptureScreenBounds(Window, Bounds, Info,
+        bMaximized || (Placement.flags & WPF_RESTORETOMAXIMIZED) != 0, Out);
 #else
     return false;
 #endif

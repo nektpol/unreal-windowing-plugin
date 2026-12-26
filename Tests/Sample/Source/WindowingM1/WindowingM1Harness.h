@@ -38,6 +38,7 @@ class UWindowingM1GameInstance final : public UGameInstance
 
     bool TickTests(float DeltaTime);
     bool TickLayoutKeyTest();
+    bool TickLayoutCaptureTest();
     bool TickDockingTest();
     bool TickCollapseTest();
     bool TickFloatingGroupTest();

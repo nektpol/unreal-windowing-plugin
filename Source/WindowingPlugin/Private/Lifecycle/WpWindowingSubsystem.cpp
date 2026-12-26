@@ -453,6 +453,23 @@ FName UWpWindowingSubsystem::GetWindowLayoutKey(FWpWindowHandle Handle) const
 	return NAME_None;
 }
 
+FWpWindowResult UWpWindowingSubsystem::CaptureWorkspaceLayout(FWpWorkspaceLayoutSnapshot& OutSnapshot) const
+{
+	OutSnapshot = {};
+	if (!IsInGameThread())
+	{
+		return WpWindowingSubsystemPrivate::WrongThread();
+	}
+	if (!bDeinitializing && SessionId.IsValid() && !IsEngineExitRequested())
+	{
+		if (const FWpWindowLifetimeService* Service = WpGetWindowLifetimeService())
+		{
+			return Service->CaptureWorkspaceLayout(SessionId, OutSnapshot);
+		}
+	}
+	return WpWindowingSubsystemPrivate::Unavailable();
+}
+
 FWpWindowResult UWpWindowingSubsystem::OpenWidgetWindowWithWidget(
 	TSubclassOf<UUserWidget> WidgetClass, const FWpWindowCreateOptions& Options,
 	APlayerController* OwningPlayer, FWpWindowHandle& OutHandle, UUserWidget*& OutWidget)

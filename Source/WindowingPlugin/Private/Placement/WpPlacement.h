@@ -57,6 +57,7 @@ namespace WpPlacement
     TArray<FWpPlacementMonitor> ReadMonitors();
     bool IsNormal(void* NativeHandle);
     bool Capture(void* NativeHandle, FWpPlacementSnapshot& InOut);
+    bool CaptureLayout(void* NativeHandle, FWpPlacementSnapshot& Out);
     bool Restore(void* NativeHandle, const FWpPlacementSnapshot& Saved,
         FVector2D MinimumClientSize);
     bool HasReachableTitleBar(const FIntRect& Bounds,

@@ -7,6 +7,7 @@
 #include "Widgets/SPanel.h"
 
 class SBox;
+struct FWpLayoutSplitNode;
 
 class SWpGroupSplit final : public SPanel
 {
@@ -24,6 +25,7 @@ SWpGroupSplit();
 	void SetPanelCollapsed(FGuid Id, bool bCollapsed);
 	bool NestAdjacent(FGuid First, FGuid Second);
 	void CancelResize();
+	void CaptureLayout(const TMap<FGuid, FName>& PanelKeys, TArray<FWpLayoutSplitNode>& Out) const;
 
 	FChildren* GetChildren() override;
 	FVector2D ComputeDesiredSize(float Scale) const override;
@@ -44,6 +46,8 @@ private:
 	};
 
 	FMember MakeMember(FGuid Id, const TSharedRef<SWidget>& Widget, bool bCollapsed);
+	void AppendLayout(const TMap<FGuid, FName>& PanelKeys, TArray<FWpLayoutSplitNode>& Out,
+		int32 ParentIndex, double Weight) const;
 
 	struct FDrag
 	{

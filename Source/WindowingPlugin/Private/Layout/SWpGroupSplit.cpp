@@ -10,12 +10,42 @@
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SScrollBox.h"
 #include "Widgets/SNullWidget.h"
+#include "WpWorkspaceLayoutSnapshot.h"
 
 SWpGroupSplit::SWpGroupSplit() : Children(this) {}
 
 void SWpGroupSplit::Construct(const FArguments& Args)
 {
     bHorizontal = Args._Horizontal;
+}
+
+void SWpGroupSplit::CaptureLayout(const TMap<FGuid, FName>& PanelKeys, TArray<FWpLayoutSplitNode>& Out) const
+{
+    Out.Reset();
+    AppendLayout(PanelKeys, Out, INDEX_NONE, 1.0);
+}
+
+void SWpGroupSplit::AppendLayout(const TMap<FGuid, FName>& PanelKeys, TArray<FWpLayoutSplitNode>& Out,
+    int32 ParentIndex, double Weight) const
+{
+    const int32 SplitIndex = Out.Add({ParentIndex, NAME_None, bHorizontal, Weight});
+    for (const FMember& Member : Members)
+    {
+        if (Member.Branch)
+        {
+            Member.Branch->AppendLayout(PanelKeys, Out, SplitIndex, Member.Weight);
+        }
+        else if (const FName* Key = PanelKeys.Find(Member.Id))
+        {
+            Out.Add({SplitIndex, *Key, false, Member.Weight, Member.bCollapsed});
+        }
+    }
+
+    // Drop branches that contain no opted-in panels.
+    if (Out.Num() == SplitIndex + 1)
+    {
+        Out.Pop(EAllowShrinking::No);
+    }
 }
 
 SWpGroupSplit::FMember SWpGroupSplit::MakeMember(

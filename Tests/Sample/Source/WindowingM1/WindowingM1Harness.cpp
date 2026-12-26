@@ -303,6 +303,7 @@ void UWindowingM1GameInstance::OnClosed(FWpWindowClosedEvent Event)
 bool UWindowingM1GameInstance::TickTests(float)
 {
     if (Scenario == TEXT("m71")) { return TickLayoutKeyTest(); }
+    if (Scenario == TEXT("m72")) { return TickLayoutCaptureTest(); }
     if (Scenario == TEXT("m51")) { return TickDockingTest(); }
     if (Scenario == TEXT("m52") || Scenario == TEXT("m535")) { return TickCollapseTest(); }
     if (Scenario == TEXT("m543")) { return TickFloatingGroupTest(); }
@@ -488,6 +489,115 @@ bool UWindowingM1GameInstance::TickLayoutKeyTest()
         return false;
     }
     return true;
+}
+
+bool UWindowingM1GameInstance::TickLayoutCaptureTest()
+{
+    auto* Subsystem = GetSubsystem<UWpWindowingSubsystem>();
+    auto* Workspace = CreateWidget<UWindowingM51Workspace>(this);
+    Workspace->bUseDockLayout = true;
+    Workspace->AddToViewport();
+    auto* Layout = Cast<UWpDockLayoutPanel>(Workspace->GetRootWidget());
+    if (!Expect(Layout && Subsystem->RegisterDockWorkspace(Workspace).IsSuccess(),
+        TEXT("Register the bounded workspace.")))
+    {
+        Finish();
+        return false;
+    }
+    Layout->SetTopOwnsRightCorner(true);
+    Subsystem->OnWindowOpened.AddDynamic(this, &ThisClass::OnOpened);
+    Subsystem->OnWindowClosed.AddDynamic(this, &ThisClass::OnClosed);
+    const auto OpenKeyed = [&](const TCHAR* Title, FName Key)
+    {
+        FWpWindowCreateOptions Options;
+        Options.Title = FText::FromString(Title);
+        Options.LayoutKey = Key;
+        FWpWindowHandle Handle;
+        Expect(Subsystem->OpenWidgetWindow(UWindowingM1Widget::StaticClass(), Options, nullptr, Handle).IsSuccess(),
+            FString::Printf(TEXT("Open %s."), Title));
+        return Handle;
+    };
+    const FName KeyA(TEXT("Test.A"));
+    const FName KeyB(TEXT("Test.B"));
+    const FName KeyFloating(TEXT("Test.Floating"));
+    A = OpenKeyed(TEXT("M72 A"), KeyA);
+    B = OpenKeyed(TEXT("M72 B"), KeyB);
+    C = OpenKeyed(TEXT("M72 Floating"), KeyFloating);
+    const auto Unkeyed = OpenKeyed(TEXT("M72 Unkeyed"), NAME_None);
+    const UUserWidget* Original = Subsystem->GetWidgetFromHandle(A);
+    Expect(Subsystem->DockWindow(A, EWpDockSide::Top).IsSuccess() &&
+        Subsystem->DockWindow(B, EWpDockSide::Top).IsSuccess() &&
+        Subsystem->DockWindow(Unkeyed, EWpDockSide::Top).IsSuccess() &&
+        Subsystem->NestAdjacentDockPanels(A, B).IsSuccess() &&
+        Subsystem->SetWindowCollapsed(B, true).IsSuccess(), TEXT("Build a nested Top docker."));
+
+    FWpWorkspaceLayoutSnapshot Docked;
+    const auto Result = Subsystem->CaptureWorkspaceLayout(Docked);
+    Expect(Result.IsSuccess(), Result.Message);
+    Expect(Docked.bHasDockLayoutPanel && Docked.bTopOwnsRightCorner &&
+        Docked.PreferredSideWidths == Layout->PreferredSideWidths &&
+        Docked.PreferredRowHeights == Layout->PreferredRowHeights, TEXT("Capture layout preferences and corner ownership."));
+    if (Expect(Docked.Groups.Num() == 1 && Docked.FloatingPanels.Num() == 1,
+        TEXT("Capture one group and one individual floating panel.")))
+    {
+        const auto& Group = Docked.Groups[0];
+        const auto& Floating = Docked.FloatingPanels[0];
+        Expect(Group.bHasDockSide && Group.Side == EWpDockSide::Top && !Group.bFloating &&
+            Group.Title.ToString() == TEXT("Top Docker"), TEXT("Capture the dock side and title."));
+        Expect(Floating.LayoutKey == KeyFloating && Floating.Placement.NormalMax.X > Floating.Placement.NormalMin.X &&
+            Floating.Placement.WorkAreaMax.Y > Floating.Placement.WorkAreaMin.Y && Floating.Placement.Dpi > 0,
+            TEXT("Capture normal screen bounds and monitor data without a placement key."));
+        if (Expect(Group.Nodes.Num() == 4, TEXT("Exclude the unkeyed sibling from the captured tree.")))
+        {
+            const auto& Nodes = Group.Nodes;
+            Expect(Nodes[0].ParentIndex == INDEX_NONE && Nodes[0].bHorizontal &&
+                Nodes[1].ParentIndex == 0 && !Nodes[1].bHorizontal && Nodes[1].Weight == 2.0 &&
+                Nodes[2].ParentIndex == 1 && Nodes[2].LayoutKey == KeyA && !Nodes[2].bCollapsed &&
+                Nodes[3].ParentIndex == 1 && Nodes[3].LayoutKey == KeyB && Nodes[3].bCollapsed,
+                TEXT("Capture nesting, order, split weights, and collapse state."));
+        }
+
+        const auto Native = FindWindow(TEXT("M72 Floating"));
+        if (Expect(Native.IsValid(), TEXT("Find the floating window.")))
+        {
+            Native->Maximize();
+            FWpWorkspaceLayoutSnapshot Maximized;
+            Expect(Subsystem->CaptureWorkspaceLayout(Maximized).IsSuccess() &&
+                Maximized.FloatingPanels.Num() == 1 &&
+                Maximized.FloatingPanels[0].Placement.bMaximized &&
+                Maximized.FloatingPanels[0].Placement.NormalMin == Floating.Placement.NormalMin &&
+                Maximized.FloatingPanels[0].Placement.NormalMax == Floating.Placement.NormalMax,
+                TEXT("Maximized windows preserve their normal restore bounds."));
+        }
+    }
+
+    const FGuid GroupId = Subsystem->GetWindowPresentation(A).GroupId;
+    Expect(Subsystem->UndockGroup(GroupId).IsSuccess(), TEXT("Float the captured group."));
+    FWpWorkspaceLayoutSnapshot Floated;
+    const auto FloatedResult = Subsystem->CaptureWorkspaceLayout(Floated);
+    Expect(FloatedResult.IsSuccess(), FloatedResult.Message);
+    if (Expect(Floated.Groups.Num() == 1, TEXT("Capture a single floating group.")))
+    {
+        const auto& Group = Floated.Groups[0];
+        Expect(Group.bFloating && Group.bHasDockSide && Group.Side == EWpDockSide::Top &&
+            Group.Nodes.Num() == 4 && !Group.Nodes.Last().bCollapsed &&
+            Group.Placement.NormalMax.X > Group.Placement.NormalMin.X,
+            TEXT("Capture the floating group, return edge, expanded children, and native bounds."));
+    }
+
+    TStrongObjectPtr<UGameInstance> Other(NewObject<UGameInstance>(GEngine));
+    Other->InitializeStandalone();
+    FWpWorkspaceLayoutSnapshot OtherSnapshot = Floated;
+    const auto OtherResult = Other->GetSubsystem<UWpWindowingSubsystem>()->CaptureWorkspaceLayout(OtherSnapshot);
+    Expect(OtherResult.IsSuccess() && !OtherSnapshot.bHasDockLayoutPanel &&
+        OtherSnapshot.Groups.IsEmpty() && OtherSnapshot.FloatingPanels.IsEmpty(),
+        TEXT("A different GameInstance captures only its own windows."));
+    DestroyTestSession(*Other, Other->GetWorld());
+
+    Expect(Original && Subsystem->GetWidgetFromHandle(A) == Original && Opened.Num() == 4 && Closed.IsEmpty(),
+        TEXT("Capture and transfer keep the original widget without opening or closing panels."));
+    Finish();
+    return false;
 }
 
 void UWindowingM1GameInstance::OpenInitialWindows()

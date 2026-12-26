@@ -17,6 +17,7 @@ public:
 	void ReleaseSlateResources(bool bReleaseChildren) override;
 
 	bool DoesTopOwnRightCorner() const;
+	void GetPreferredDockSizes(FVector2D& OutSideWidths, FVector2D& OutRowHeights) const;
 	bool IsPointInCenter(FVector2D Screen) const;
 	void SetTopOwnsRightCorner(bool bOwnsCorner);
 

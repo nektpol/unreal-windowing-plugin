@@ -16,6 +16,14 @@ Keys are case-insensitive and unique within each GameInstance. Opening the same 
 
 Leave **Layout Key** at **None** to open multiple panels without named identities. **Placement Key** controls floating-window bounds restoration independently.
 
+## Capture the workspace layout
+
+Call **Capture Workspace Layout** on the **Wp Windowing Subsystem** and check the returned result. On success, the snapshot contains the current GameInstance's keyed floating panels and dock groups. It records group titles, dock sides, the current collapse state, split weights, and each floating window's normal bounds in desktop pixels. A maximized window also carries its maximized state.
+
+With a registered **Dock Layout Panel**, the snapshot includes its preferred edge sizes in Slate units and whether Top owns the top-right corner. An empty workspace captures successfully. Panels with **Layout Key** set to **None** and groups with no keyed panels are omitted.
+
+Each group's **Nodes** array follows the visual split order. The root has **Parent Index** `-1`. A split node has an empty **Layout Key** and an axis set by **Horizontal**. A panel node has its assigned key. **Weight** is the node's relative share among siblings, and **Collapsed** records the panel's current state. **Capture Workspace Layout** returns data in memory for inspection.
+
 ## Configure a dock workspace
 
 Create a Widget Blueprint derived from **Wp Dock Workspace**. The inherited bindings require **LeftDock** and **RightDock** to be Vertical Boxes, and **TopDock** and **BottomDock** to be Horizontal Boxes. Leave the four boxes empty in the Designer.
