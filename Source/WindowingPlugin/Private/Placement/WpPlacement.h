@@ -50,6 +50,7 @@ using FWpPlacementMap = TMap<FWpPlacementIdentity, FWpPlacementSnapshot>;
 namespace WpPlacement
 {
     bool IsValidIdentity(const FWpPlacementIdentity& Identity);
+    bool IsValidSnapshot(const FWpPlacementSnapshot& Saved);
     int32 SelectMonitor(const FWpPlacementSnapshot& Saved,
         TConstArrayView<FWpPlacementMonitor> Monitors);
     TOptional<FIntRect> ResolveBounds(const FWpPlacementSnapshot& Saved,

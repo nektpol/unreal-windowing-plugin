@@ -52,6 +52,15 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Windowing|Layout")
 	FWpWindowResult CaptureWorkspaceLayout(FWpWorkspaceLayoutSnapshot& OutSnapshot) const;
 
+	UFUNCTION(BlueprintCallable, Category="Windowing|Layout")
+	FWpWindowResult SaveWorkspaceLayoutPreset(const FString& Name) const;
+
+	UFUNCTION(BlueprintCallable, Category="Windowing|Layout")
+	FWpWindowResult ListWorkspaceLayoutPresets(TArray<FString>& OutNames) const;
+
+	UFUNCTION(BlueprintCallable, Category="Windowing|Layout")
+	FWpWindowResult ReadWorkspaceLayoutPreset(const FString& Name, FWpWorkspaceLayoutSnapshot& OutSnapshot) const;
+
 	UFUNCTION(BlueprintCallable, Category="Windowing",
 		meta=(DisplayName="Open Panel Window", DeterminesOutputType="WidgetClass", DynamicOutputParam="OutWidget"))
 	FWpWindowResult OpenWidgetWindowWithWidget(

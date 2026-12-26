@@ -35,11 +35,6 @@ namespace
         return Dpi >= 48 && Dpi <= 768;
     }
 
-    bool ValidSnapshot(const FWpPlacementSnapshot& Saved)
-    {
-        return ValidRect(Saved.Normal) && ValidRect(Saved.WorkArea) && ValidDpi(Saved.Dpi);
-    }
-
     int64 Overlap(const FIntRect& A, const FIntRect& B)
     {
         const int32 Width = FMath::Max(0, FMath::Min(A.Max.X, B.Max.X) - FMath::Max(A.Min.X, B.Min.X));
@@ -57,6 +52,11 @@ namespace
             : FMath::Clamp(static_cast<double>(OldStart - OldOrigin) / OldRange, 0.0, 1.0);
     return NewOrigin + FMath::RoundToInt32(Fraction * NewRange);
     }
+}
+
+bool WpPlacement::IsValidSnapshot(const FWpPlacementSnapshot& Saved)
+{
+    return ValidRect(Saved.Normal) && ValidRect(Saved.WorkArea) && ValidDpi(Saved.Dpi);
 }
 
 bool WpPlacement::IsValidIdentity(const FWpPlacementIdentity& Identity)
@@ -120,7 +120,7 @@ int32 WpPlacement::SelectMonitor(const FWpPlacementSnapshot& Saved,
 TOptional<FIntRect> WpPlacement::ResolveBounds(const FWpPlacementSnapshot& Saved,
     const FWpPlacementMonitor& Monitor, FIntPoint MinimumOuterSize)
 {
-    if (!ValidSnapshot(Saved) || !ValidRect(Monitor.WorkArea) || !ValidDpi(Monitor.Dpi) ||
+    if (!IsValidSnapshot(Saved) || !ValidRect(Monitor.WorkArea) || !ValidDpi(Monitor.Dpi) ||
         MinimumOuterSize.X <= 0 || MinimumOuterSize.Y <= 0 ||
         MinimumOuterSize.X > CoordinateLimit || MinimumOuterSize.Y > CoordinateLimit)
     {
@@ -210,7 +210,7 @@ namespace
         Candidate.WorkArea = FIntRect(WorkArea.left, WorkArea.top, WorkArea.right, WorkArea.bottom);
         Candidate.Dpi = static_cast<int32>(::GetDpiForWindow(Window));
         Candidate.bMaximized = bMaximized;
-        if (!ValidSnapshot(Candidate))
+        if (!WpPlacement::IsValidSnapshot(Candidate))
         {
             return false;
         }
@@ -238,7 +238,7 @@ bool WpPlacement::Capture(void* NativeHandle, FWpPlacementSnapshot& InOut)
     }
     if (::IsIconic(Window) || ::IsZoomed(Window))
     {
-        if (!ValidSnapshot(InOut))
+        if (!IsValidSnapshot(InOut))
         {
             return false;
         }
@@ -306,7 +306,7 @@ bool WpPlacement::Restore(void* NativeHandle, const FWpPlacementSnapshot& Saved,
 {
 #if PLATFORM_WINDOWS
     HWND Window = static_cast<HWND>(NativeHandle);
-    if (!Window || !ValidSnapshot(Saved))
+    if (!Window || !IsValidSnapshot(Saved))
     {
         return false;
     }
@@ -485,7 +485,7 @@ bool WpPlacement::MergeAndSave(const FString& Path, const FWpPlacementMap& Dirty
     }
     for (const auto& Pair : Dirty)
     {
-        if (IsValidIdentity(Pair.Key) && ValidSnapshot(Pair.Value))
+        if (IsValidIdentity(Pair.Key) && IsValidSnapshot(Pair.Value))
         {
             All.Add(Pair.Key, Pair.Value);
         }

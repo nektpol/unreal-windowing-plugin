@@ -303,7 +303,7 @@ void UWindowingM1GameInstance::OnClosed(FWpWindowClosedEvent Event)
 bool UWindowingM1GameInstance::TickTests(float)
 {
     if (Scenario == TEXT("m71")) { return TickLayoutKeyTest(); }
-    if (Scenario == TEXT("m72")) { return TickLayoutCaptureTest(); }
+    if (Scenario == TEXT("m72") || Scenario == TEXT("m73")) { return TickLayoutCaptureTest(); }
     if (Scenario == TEXT("m51")) { return TickDockingTest(); }
     if (Scenario == TEXT("m52") || Scenario == TEXT("m535")) { return TickCollapseTest(); }
     if (Scenario == TEXT("m543")) { return TickFloatingGroupTest(); }
@@ -571,6 +571,13 @@ bool UWindowingM1GameInstance::TickLayoutCaptureTest()
         }
     }
 
+    const FString PresetName = TEXT("M73 Docked ") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
+    if (Scenario == TEXT("m73"))
+    {
+        const FWpWindowResult Saved = Subsystem->SaveWorkspaceLayoutPreset(PresetName);
+        Expect(Saved.IsSuccess(), FString::Printf(TEXT("Save the live docked layout. %s"), *Saved.Message));
+    }
+
     const FGuid GroupId = Subsystem->GetWindowPresentation(A).GroupId;
     Expect(Subsystem->UndockGroup(GroupId).IsSuccess(), TEXT("Float the captured group."));
     FWpWorkspaceLayoutSnapshot Floated;
@@ -583,6 +590,19 @@ bool UWindowingM1GameInstance::TickLayoutCaptureTest()
             Group.Nodes.Num() == 4 && !Group.Nodes.Last().bCollapsed &&
             Group.Placement.NormalMax.X > Group.Placement.NormalMin.X,
             TEXT("Capture the floating group, return edge, expanded children, and native bounds."));
+    }
+
+    if (Scenario == TEXT("m73"))
+    {
+        TArray<FString> PresetNames;
+        FWpWorkspaceLayoutSnapshot SavedSnapshot;
+        Expect(Subsystem->ListWorkspaceLayoutPresets(PresetNames).IsSuccess() && PresetNames.Contains(PresetName),
+            TEXT("The preset list includes the saved docked layout."));
+        Expect(Subsystem->ReadWorkspaceLayoutPreset(PresetName, SavedSnapshot).IsSuccess() &&
+            SavedSnapshot.Groups.Num() == 1 && !SavedSnapshot.Groups[0].bFloating &&
+            SavedSnapshot.Groups[0].Nodes.Num() == 4 && SavedSnapshot.Groups[0].Nodes.Last().bCollapsed &&
+            Subsystem->GetWindowPresentation(A).Mode == EWpWindowPresentationMode::InFloatingGroup,
+            TEXT("Reading the saved docked layout leaves the live group floating."));
     }
 
     TStrongObjectPtr<UGameInstance> Other(NewObject<UGameInstance>(GEngine));

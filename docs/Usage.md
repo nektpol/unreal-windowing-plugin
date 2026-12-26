@@ -24,6 +24,16 @@ With a registered **Dock Layout Panel**, the snapshot includes its preferred edg
 
 Each group's **Nodes** array follows the visual split order. The root has **Parent Index** `-1`. A split node has an empty **Layout Key** and an axis set by **Horizontal**. A panel node has its assigned key. **Weight** is the node's relative share among siblings, and **Collapsed** records the panel's current state. **Capture Workspace Layout** returns data in memory for inspection.
 
+## Save and inspect named layouts
+
+Use the **Wp Windowing Subsystem** nodes to work with named presets.
+
+- **Save Workspace Layout Preset** captures the current workspace and saves it under the supplied name. Saving the same name replaces that preset and keeps the others.
+- **List Workspace Layout Presets** returns names in alphabetical order. A project with no preset file returns an empty list.
+- **Read Workspace Layout Preset** returns the saved snapshot for inspection. Check the result before using the snapshot. An unknown name returns **Not Found**.
+
+Names are case-insensitive, and the nodes trim surrounding whitespace. Presets are shared by GameInstances in the same project and stored in versioned JSON at `Saved/WindowingPlugin/WorkspaceLayouts.json`. Reads validate the file and layout before returning data. An invalid file or unsupported version returns an error and stays on disk unchanged.
+
 ## Configure a dock workspace
 
 Create a Widget Blueprint derived from **Wp Dock Workspace**. The inherited bindings require **LeftDock** and **RightDock** to be Vertical Boxes, and **TopDock** and **BottomDock** to be Horizontal Boxes. Leave the four boxes empty in the Designer.

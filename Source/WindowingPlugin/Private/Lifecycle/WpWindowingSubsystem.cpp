@@ -5,6 +5,7 @@
 #include "GameFramework/PlayerController.h"
 #include "WindowingPlugin.h"
 #include "Lifecycle/WpWindowLifetimeService.h"
+#include "Layout/WpWorkspaceLayoutPresets.h"
 #include "WpDockWorkspace.h"
 #include "Presentation/WpHeaderAppearanceState.h"
 #include "Presentation/WpHeaderAppearanceStorage.h"
@@ -468,6 +469,44 @@ FWpWindowResult UWpWindowingSubsystem::CaptureWorkspaceLayout(FWpWorkspaceLayout
 		}
 	}
 	return WpWindowingSubsystemPrivate::Unavailable();
+}
+
+FWpWindowResult UWpWindowingSubsystem::SaveWorkspaceLayoutPreset(const FString& Name) const
+{
+	FWpWorkspaceLayoutSnapshot Snapshot;
+	const FWpWindowResult Result = CaptureWorkspaceLayout(Snapshot);
+	return Result.IsSuccess()
+		? WpWorkspaceLayoutPresets::Save(WpWorkspaceLayoutPresets::DefaultPath(), Name, Snapshot)
+		: Result;
+}
+
+FWpWindowResult UWpWindowingSubsystem::ListWorkspaceLayoutPresets(TArray<FString>& OutNames) const
+{
+	OutNames.Reset();
+	if (!IsInGameThread())
+	{
+		return WpWindowingSubsystemPrivate::WrongThread();
+	}
+	if (bDeinitializing || !SessionId.IsValid() || IsEngineExitRequested())
+	{
+		return WpWindowingSubsystemPrivate::Unavailable();
+	}
+	return WpWorkspaceLayoutPresets::List(WpWorkspaceLayoutPresets::DefaultPath(), OutNames);
+}
+
+FWpWindowResult UWpWindowingSubsystem::ReadWorkspaceLayoutPreset(
+	const FString& Name, FWpWorkspaceLayoutSnapshot& OutSnapshot) const
+{
+	OutSnapshot = {};
+	if (!IsInGameThread())
+	{
+		return WpWindowingSubsystemPrivate::WrongThread();
+	}
+	if (bDeinitializing || !SessionId.IsValid() || IsEngineExitRequested())
+	{
+		return WpWindowingSubsystemPrivate::Unavailable();
+	}
+	return WpWorkspaceLayoutPresets::Read(WpWorkspaceLayoutPresets::DefaultPath(), Name, OutSnapshot);
 }
 
 FWpWindowResult UWpWindowingSubsystem::OpenWidgetWindowWithWidget(
