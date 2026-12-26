@@ -84,6 +84,47 @@ FWpWindowRuntimeEntry* FWpWindowLifetimeService::FindPublished(
     return nullptr;
 }
 
+const FWpWindowRuntimeEntry* FWpWindowLifetimeService::FindLayoutEntry(
+    const FGuid& SessionId, FName LayoutKey) const
+{
+    if (LayoutKey.IsNone())
+    {
+        return nullptr;
+    }
+
+    for (const auto& Pair : Entries)
+    {
+        const FWpWindowRuntimeEntry& Entry = *Pair.Value;
+        const UWpWindowRecord& Record = *Entry.Record;
+        if (Record.SessionId == SessionId && Entry.CreateOptions.LayoutKey == LayoutKey &&
+            Record.State != EWpWindowState::Closed && Record.State != EWpWindowState::Failed)
+        {
+            return &Entry;
+        }
+    }
+    return nullptr;
+}
+
+FWpWindowHandle FWpWindowLifetimeService::FindWindowByLayoutKey(const FGuid& SessionId, FName LayoutKey) const
+{
+    FWpWindowHandle Handle;
+    if (const FWpWindowRuntimeEntry* Entry = FindLayoutEntry(SessionId, LayoutKey))
+    {
+        if (Entry->Record->State == EWpWindowState::Open && Entry->Record->bOpenedEventEmitted)
+        {
+            Handle.Id = Entry->Record->WindowId;
+        }
+    }
+    return Handle;
+}
+
+FName FWpWindowLifetimeService::GetWindowLayoutKey(const FGuid& SessionId, FWpWindowHandle Handle) const
+{
+    const FWpWindowRuntimeEntry* Entry = FindPublished(SessionId, Handle);
+    return Entry && Entry->Record->State == EWpWindowState::Open
+        ? Entry->CreateOptions.LayoutKey : NAME_None;
+}
+
 FWpWindowResult FWpWindowLifetimeService::CreateWindow(const FGuid& SessionId,
     UGameInstance* Owner, UWpWindowingSubsystem* Sink,
     TSubclassOf<UUserWidget> WidgetClass, const FWpWindowCreateOptions& Options,
@@ -131,6 +172,12 @@ FWpWindowResult FWpWindowLifetimeService::CreateWindow(const FGuid& SessionId,
         return Result(EWpWindowResultCode::InvalidSize, TEXT("Use positive client sizes with minimum <= initial."));
     }
 
+    if (FindLayoutEntry(RequestSession, Options.LayoutKey))
+    {
+        return Result(EWpWindowResultCode::DuplicateLayoutKey,
+            TEXT("This layout key already belongs to a panel in this GameInstance."));
+    }
+
     TOptional<FWpPlacementIdentity> PlacementId;
     if (!Options.PlacementKey.IsEmpty())
     {
@@ -170,6 +217,7 @@ FWpWindowResult FWpWindowLifetimeService::CreateWindow(const FGuid& SessionId,
     Entry.EventSink = WeakSink;
     Entry.PlacementId = MoveTemp(PlacementId);
     Entry.PlacementMinimumClientSize = Options.MinimumClientSize;
+    Entry.CreateOptions = Options;
     Entries.Add(Id, MoveTemp(NewEntry));
 
     const auto Fail = [this, Id, &Entry](EWpWindowResultCode Code, const TCHAR* Message)
@@ -195,7 +243,6 @@ FWpWindowResult FWpWindowLifetimeService::CreateWindow(const FGuid& SessionId,
         return Fail(EWpWindowResultCode::ShuttingDown, TEXT("Session ended during widget construction."));
     }
     Entry.RetainedContent = Content;
-    Entry.CreateOptions = Options;
     Entry.FloatingContentSlot = SNew(SBox)[Content];
     FWpWindowHandle FrameHandle;
     FrameHandle.Id = Id;

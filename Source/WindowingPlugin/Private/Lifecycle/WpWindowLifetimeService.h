@@ -51,6 +51,8 @@ public:
 	FString GetReferencerName() const override;
 
 	UUserWidget* GetWidgetFromHandle(const FGuid& SessionId, FWpWindowHandle Handle) const;
+	FWpWindowHandle FindWindowByLayoutKey(const FGuid& SessionId, FName LayoutKey) const;
+	FName GetWindowLayoutKey(const FGuid& SessionId, FWpWindowHandle Handle) const;
 
 	FWpWindowResult RenameDockGroup(const FGuid& SessionId, FGuid GroupId, const FText& Title);
 	FWpWindowResult SetWindowCollapsed(const FGuid& SessionId, FWpWindowHandle Handle, bool bCollapsed);
@@ -63,6 +65,7 @@ private:
 	};
 
 	FWpWindowRuntimeEntry* FindPublished(const FGuid& SessionId, FWpWindowHandle Handle) const;
+	const FWpWindowRuntimeEntry* FindLayoutEntry(const FGuid& SessionId, FName LayoutKey) const;
 	void BindSlateHooks();
 	void OnNativePreClose(FGuid Id, const SWindow& Window);
 	void OnGroupNativePreClose(FGuid Id, const SWindow& Window);

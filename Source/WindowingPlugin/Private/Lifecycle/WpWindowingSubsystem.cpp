@@ -429,6 +429,30 @@ UUserWidget* UWpWindowingSubsystem::GetWidgetFromHandle(FWpWindowHandle Handle) 
 	return nullptr;
 }
 
+FWpWindowHandle UWpWindowingSubsystem::FindWindowByLayoutKey(FName LayoutKey) const
+{
+	if (IsInGameThread() && !bDeinitializing && SessionId.IsValid() && !IsEngineExitRequested())
+	{
+		if (const FWpWindowLifetimeService* Service = WpGetWindowLifetimeService())
+		{
+			return Service->FindWindowByLayoutKey(SessionId, LayoutKey);
+		}
+	}
+	return {};
+}
+
+FName UWpWindowingSubsystem::GetWindowLayoutKey(FWpWindowHandle Handle) const
+{
+	if (IsInGameThread() && !bDeinitializing && SessionId.IsValid() && !IsEngineExitRequested())
+	{
+		if (const FWpWindowLifetimeService* Service = WpGetWindowLifetimeService())
+		{
+			return Service->GetWindowLayoutKey(SessionId, Handle);
+		}
+	}
+	return NAME_None;
+}
+
 FWpWindowResult UWpWindowingSubsystem::OpenWidgetWindowWithWidget(
 	TSubclassOf<UUserWidget> WidgetClass, const FWpWindowCreateOptions& Options,
 	APlayerController* OwningPlayer, FWpWindowHandle& OutHandle, UUserWidget*& OutWidget)

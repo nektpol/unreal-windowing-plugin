@@ -1,0 +1,3 @@
+# This directory is a standalone Unreal test project.
+# Keep UnrealBuildTool from discovering its targets while generating files for
+# the parent dnd_vtt project.

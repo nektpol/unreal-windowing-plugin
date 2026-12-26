@@ -42,6 +42,12 @@ public:
 	UFUNCTION(BlueprintPure, Category="Windowing")
 	UUserWidget* GetWidgetFromHandle(FWpWindowHandle Handle) const;
 
+	UFUNCTION(BlueprintPure, Category="Windowing|Layout")
+	FWpWindowHandle FindWindowByLayoutKey(FName LayoutKey) const;
+
+	UFUNCTION(BlueprintPure, Category="Windowing|Layout")
+	FName GetWindowLayoutKey(FWpWindowHandle Handle) const;
+
 	UFUNCTION(BlueprintCallable, Category="Windowing",
 		meta=(DisplayName="Open Panel Window", DeterminesOutputType="WidgetClass", DynamicOutputParam="OutWidget"))
 	FWpWindowResult OpenWidgetWindowWithWidget(

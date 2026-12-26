@@ -274,6 +274,13 @@ void UWindowingM1GameInstance::Close(FWpWindowHandle Handle)
 void UWindowingM1GameInstance::OnOpened(FWpWindowHandle Handle)
 {
     Opened.Add(Handle);
+    if (Scenario == TEXT("m71"))
+    {
+        const auto* Subsystem = GetSubsystem<UWpWindowingSubsystem>();
+        const FName Key = Subsystem->GetWindowLayoutKey(Handle);
+        Expect(Key.IsNone() || Subsystem->FindWindowByLayoutKey(Key).Id == Handle.Id,
+            TEXT("The layout key is available during the opened event."));
+    }
     if (CloseFromOpened.IsValid())
     {
         const FWpWindowHandle Target = CloseFromOpened;
@@ -295,6 +302,7 @@ void UWindowingM1GameInstance::OnClosed(FWpWindowClosedEvent Event)
 
 bool UWindowingM1GameInstance::TickTests(float)
 {
+    if (Scenario == TEXT("m71")) { return TickLayoutKeyTest(); }
     if (Scenario == TEXT("m51")) { return TickDockingTest(); }
     if (Scenario == TEXT("m52") || Scenario == TEXT("m535")) { return TickCollapseTest(); }
     if (Scenario == TEXT("m543")) { return TickFloatingGroupTest(); }
@@ -326,10 +334,20 @@ bool UWindowingM1GameInstance::TickTests(float)
         case EPhase::Isolation: CheckSessionIsolation(); break;
         case EPhase::Rollback: CheckRollback(); break;
         case EPhase::RegistrationRollback:
+        {
             CollectGarbage(RF_NoFlags);
             Expect(!PreviousWidget.IsValid(), TEXT("The registration rollback widget should be collectible."));
+            FWpWindowCreateOptions Options;
+            Options.Title = INVTEXT("M1 registration rollback retry");
+            Options.LayoutKey = FName(TEXT("Test.RegistrationRollback"));
+            FWpWindowHandle Retry;
+            Expect(GetSubsystem<UWpWindowingSubsystem>()->OpenWidgetWindow(
+                UWindowingM1Widget::StaticClass(), Options, nullptr, Retry).Code ==
+                EWpWindowResultCode::NativeCreationFailed && !Retry.IsValid(),
+                TEXT("Failed native creation releases the layout key after cleanup."));
             Finish();
             return false;
+        }
         case EPhase::Stress: RunStressCycle(); break;
         default: break;
         }
@@ -337,6 +355,134 @@ bool UWindowingM1GameInstance::TickTests(float)
 
     if (!Failures.IsEmpty() || Scenario == TEXT("shutdown") ||
         (Cycles == 100 && !PreviousCycle.IsValid()))
+    {
+        Finish();
+        return false;
+    }
+    return true;
+}
+
+bool UWindowingM1GameInstance::TickLayoutKeyTest()
+{
+    UWpWindowingSubsystem* Subsystem = GetSubsystem<UWpWindowingSubsystem>();
+    const FName Key(TEXT("Test.Inventory"));
+    FWpWindowCreateOptions Options;
+    Options.Title = INVTEXT("M71 panel");
+    Options.LayoutKey = Key;
+    const auto OpenPanel = [&Options](UWpWindowingSubsystem* Target, FWpWindowHandle& OutHandle)
+    {
+        return Target->OpenWidgetWindow(UWindowingM1Widget::StaticClass(), Options, nullptr, OutHandle);
+    };
+
+    if (Phase == EPhase::Start)
+    {
+        Deadline = FPlatformTime::Seconds() + 20.0;
+        Subsystem->OnWindowOpened.AddDynamic(this, &ThisClass::OnOpened);
+        Subsystem->OnWindowClosed.AddDynamic(this, &ThisClass::OnClosed);
+        UWindowingM51Workspace* Workspace = CreateWidget<UWindowingM51Workspace>(this);
+        Workspace->AddToViewport();
+        Expect(Subsystem->RegisterDockWorkspace(Workspace).IsSuccess(), TEXT("Register workspace"));
+
+        bool bInBuildCallback = false;
+        bool bCheckedReservation = false;
+        UWindowingM1Widget::DuringBuild.BindLambda([&]
+        {
+            if (bInBuildCallback)
+            {
+                return;
+            }
+            TGuardValue<bool> Guard(bInBuildCallback, true);
+            FWpWindowHandle Duplicate;
+            bCheckedReservation = true;
+            Expect(!Subsystem->FindWindowByLayoutKey(Key).IsValid(),
+                TEXT("The key does not publish a partially constructed panel."));
+            Expect(OpenPanel(Subsystem, Duplicate).Code == EWpWindowResultCode::DuplicateLayoutKey &&
+                !Duplicate.IsValid(), TEXT("The key is reserved during widget construction."));
+        });
+        const FWpWindowResult OpenedPanel = OpenPanel(Subsystem, A);
+        UWindowingM1Widget::DuringBuild.Unbind();
+        Expect(OpenedPanel.IsSuccess() && A.IsValid() && bCheckedReservation, TEXT("Open the keyed panel."));
+
+        FWpWindowHandle Duplicate = A;
+        Expect(OpenPanel(Subsystem, Duplicate).Code == EWpWindowResultCode::DuplicateLayoutKey &&
+            !Duplicate.IsValid(), TEXT("A duplicate key fails with an invalid output handle."));
+        Expect(Subsystem->FindWindowByLayoutKey(FName(TEXT("test.inventory"))).Id == A.Id &&
+            Subsystem->GetWindowLayoutKey(A) == Key, TEXT("Look up the published panel in both directions."));
+        Expect(!Subsystem->FindWindowByLayoutKey(NAME_None).IsValid() &&
+            Subsystem->GetWindowLayoutKey({}).IsNone(), TEXT("Empty lookup inputs return empty results."));
+
+        FWpWindowCreateOptions UnkeyedOptions;
+        UnkeyedOptions.Title = INVTEXT("M71 unkeyed");
+        FWpWindowHandle FirstUnkeyed;
+        FWpWindowHandle SecondUnkeyed;
+        Expect(Subsystem->OpenWidgetWindow(UWindowingM1Widget::StaticClass(), UnkeyedOptions,
+            nullptr, FirstUnkeyed).IsSuccess() &&
+            Subsystem->OpenWidgetWindow(UWindowingM1Widget::StaticClass(), UnkeyedOptions,
+                nullptr, SecondUnkeyed).IsSuccess() &&
+            FirstUnkeyed.IsValid() && SecondUnkeyed.IsValid() && FirstUnkeyed.Id != SecondUnkeyed.Id &&
+            Subsystem->GetWindowLayoutKey(FirstUnkeyed).IsNone() &&
+            !Subsystem->FindWindowByLayoutKey(NAME_None).IsValid(),
+            TEXT("Multiple panels with the default empty key remain supported."));
+        if (FirstUnkeyed.IsValid())
+        {
+            Close(FirstUnkeyed);
+        }
+        if (SecondUnkeyed.IsValid())
+        {
+            Close(SecondUnkeyed);
+        }
+
+        UUserWidget* Original = Subsystem->GetWidgetFromHandle(A);
+        Expect(Original && Subsystem->DockWindow(A, EWpDockSide::Top).IsSuccess() &&
+            Subsystem->FindWindowByLayoutKey(Key).Id == A.Id, TEXT("The key survives docking."));
+        Expect(Subsystem->UndockWindow(A).IsSuccess() && Subsystem->SetWindowTitle(A, INVTEXT("Renamed")).IsSuccess() &&
+            Subsystem->FindWindowByLayoutKey(Key).Id == A.Id &&
+            Subsystem->GetWidgetFromHandle(A) == Original, TEXT("Undocking and renaming preserve panel identity."));
+
+        TStrongObjectPtr<UGameInstance> Other(NewObject<UGameInstance>(GEngine));
+        Other->InitializeStandalone();
+        auto* Secondary = Other->GetSubsystem<UWpWindowingSubsystem>();
+        FWpWindowHandle OtherHandle;
+        Expect(Secondary && OpenPanel(Secondary, OtherHandle).IsSuccess() && OtherHandle.IsValid() &&
+            Secondary->FindWindowByLayoutKey(Key).Id == OtherHandle.Id &&
+            Secondary->GetWindowLayoutKey(A).IsNone() &&
+            Subsystem->FindWindowByLayoutKey(Key).Id == A.Id,
+            TEXT("Each GameInstance can use the same key independently."));
+        DestroyTestSession(*Other, Other->GetWorld());
+
+        Close(A);
+        Expect(!Subsystem->FindWindowByLayoutKey(Key).IsValid() &&
+            Subsystem->GetWindowLayoutKey(A).IsNone(), TEXT("Closing panels disappear from both lookups."));
+        FWpWindowHandle WhileClosing = A;
+        Expect(OpenPanel(Subsystem, WhileClosing).Code == EWpWindowResultCode::DuplicateLayoutKey &&
+            !WhileClosing.IsValid(), TEXT("The key remains reserved until close cleanup finishes."));
+        Phase = EPhase::InitialCloses;
+    }
+    else if (Phase == EPhase::InitialCloses && Subsystem->GetWindowState(A) == EWpWindowState::Invalid)
+    {
+        Expect(OpenPanel(Subsystem, B).IsSuccess() && B.IsValid() && B.Id != A.Id &&
+            Subsystem->FindWindowByLayoutKey(Key).Id == B.Id,
+            TEXT("The same stable key resolves to a fresh handle after reopening."));
+        Expect(Subsystem->GetWindowLayoutKey(A).IsNone(), TEXT("The old handle stays invalid after reopening."));
+        if (B.IsValid())
+        {
+            Close(B);
+        }
+        Phase = EPhase::InputAfterClose;
+    }
+    else if (Phase == EPhase::InputAfterClose && Subsystem->GetWindowState(B) == EWpWindowState::Invalid)
+    {
+        Expect(!Subsystem->FindWindowByLayoutKey(Key).IsValid() && Opened.Num() == 4 && Closed.Num() == 4,
+            TEXT("Every panel closes once and releases its layout key."));
+        Finish();
+        return false;
+    }
+    else if (FPlatformTime::Seconds() > Deadline)
+    {
+        Expect(false, TEXT("Timed out waiting for the original panel to close."));
+    }
+
+    if (!Failures.IsEmpty())
     {
         Finish();
         return false;
@@ -553,6 +699,7 @@ void UWindowingM1GameInstance::CheckRegistrationRollback()
 
     FWpWindowCreateOptions Options;
     Options.Title = FText::FromString(TEXT("M1 registration rollback"));
+    Options.LayoutKey = FName(TEXT("Test.RegistrationRollback"));
     FWpWindowHandle Handle;
     const FWpWindowResult Result = Subsystem->OpenWidgetWindow(
         UWindowingM1Widget::StaticClass(), Options, nullptr, Handle);

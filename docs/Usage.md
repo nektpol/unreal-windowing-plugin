@@ -8,6 +8,14 @@ Use **Open Panel Window** with a User Widget class and creation options. On succ
 
 Use **Set Window Title** to change a panel's title and **Request Close Window** to close it. Set a unique placement key if the window should restore its floating bounds on a later open. Each new open creates a fresh widget. A presentation transfer keeps the existing widget.
 
+## Identify panels with layout keys
+
+Set **Layout Key** in the creation options to a stable Name such as `Tool.Inventory`. Use **Find Window By Layout Key** to resolve the current open handle and **Get Window Layout Key** to read an open panel's key. Docking, undocking, and renaming preserve the key. After closing and reopening a panel with the same key, lookup returns its new handle.
+
+Keys are case-insensitive and unique within each GameInstance. Opening the same key twice returns **Duplicate Layout Key**, including during widget construction and while the previous panel is closing. Lookup returns an invalid handle for a missing, creating, or closing panel. **Get Window Layout Key** returns **None** for an invalid or closing handle.
+
+Leave **Layout Key** at **None** to open multiple panels without named identities. **Placement Key** controls floating-window bounds restoration independently.
+
 ## Configure a dock workspace
 
 Create a Widget Blueprint derived from **Wp Dock Workspace**. The inherited bindings require **LeftDock** and **RightDock** to be Vertical Boxes, and **TopDock** and **BottomDock** to be Horizontal Boxes. Leave the four boxes empty in the Designer.

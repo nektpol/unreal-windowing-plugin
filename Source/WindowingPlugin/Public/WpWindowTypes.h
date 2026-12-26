@@ -39,7 +39,8 @@ enum class EWpWindowResultCode : uint8
     InvalidState, AlreadyClosing, InternalError,
     InvalidPlacementIdentity, DuplicatePlacementIdentity,
     DockWorkspaceUnavailable, PresentationTransferInProgress,
-    DockAttachmentFailed, DockEdgeOccupied
+    DockAttachmentFailed, DockEdgeOccupied,
+    DuplicateLayoutKey
 };
 
 USTRUCT(BlueprintType)
@@ -78,6 +79,9 @@ struct WINDOWINGPLUGIN_API FWpWindowCreateOptions
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Windowing")
     bool bRestorePlacement = true;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Windowing|Layout")
+    FName LayoutKey = NAME_None;
 };
 
 USTRUCT(BlueprintType)
