@@ -7,12 +7,13 @@
 #include "WpWindowTypes.h"
 
 class SBorder;
+class UGameInstance;
 
 class FWpNativeWindowHost final
 {
 public:
 	void Construct(const FWpWindowCreateOptions& Options,
-		const TSharedRef<SWidget>& Content, const FOnWindowClosed& PreClose);
+		const TSharedRef<SWidget>& Content, const FOnWindowClosed& PreClose, UGameInstance* Owner);
 	bool RegisterWindow();
 	bool ShowWindow();
 	void SetTitle(const FText& Title);

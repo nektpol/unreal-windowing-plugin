@@ -248,7 +248,7 @@ FWpWindowResult FWpWindowLifetimeService::CreateWindow(const FGuid& SessionId,
     FrameHandle.Id = Id;
     Entry.FloatingFrame = BuildPanelFrame(SessionId, FrameHandle, Entry.FloatingContentSlot.ToSharedRef(), true);
     Entry.Host = MakeUnique<FWpNativeWindowHost>();
-    Entry.Host->Construct(Options, Entry.FloatingFrame.Root.ToSharedRef(), MakeTransferCloseCallback(Id, false));
+    Entry.Host->Construct(Options, Entry.FloatingFrame.Root.ToSharedRef(), MakeTransferCloseCallback(Id, false), Owner);
 
     if (!Entry.Host->RegisterWindow())
     {

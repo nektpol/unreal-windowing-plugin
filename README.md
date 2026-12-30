@@ -6,4 +6,4 @@ Copy the plugin into your project's `Plugins/WindowingPlugin` directory, enable 
 
 Each open creates a fresh widget. Keep state in the host application if it should survive closing and reopening.
 
-See the [public usage guide](docs/Usage.md) for widget references, docking, and workspace setup.
+See the [public usage guide](docs/Usage.md) for widget references, docking, and workspace setup. Projects using CommonUI can enable the optional companion for [keyboard and gamepad actions in floating windows](docs/Usage.md#use-commonui-actions-in-floating-windows).

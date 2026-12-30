@@ -1,0 +1,18 @@
+{
+    "FileVersion": 3,
+    "Version": 1,
+    "VersionName": "1.0.0",
+    "FriendlyName": "WindowingPlugin CommonUI",
+    "Description": "Routes CommonUI actions in WindowingPlugin native windows.",
+    "Category": "User Interface",
+    "EnabledByDefault": false,
+    "CanContainContent": false,
+    "SupportedTargetPlatforms": ["Win64"],
+    "Plugins": [
+        { "Name": "WindowingPlugin", "Enabled": true },
+        { "Name": "CommonUI", "Enabled": true }
+    ],
+    "Modules": [
+        { "Name": "WindowingCommonUI", "Type": "Runtime", "LoadingPhase": "Default", "PlatformAllowList": ["Win64"] }
+    ]
+}

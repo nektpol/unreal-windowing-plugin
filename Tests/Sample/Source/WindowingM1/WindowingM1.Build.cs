@@ -7,7 +7,7 @@ public class WindowingM1 : ModuleRules
         PrivateDependencyModuleNames.AddRange(new[]
         {
             "Core", "CoreUObject", "Engine", "UMG", "Slate", "SlateCore",
-            "ApplicationCore", "InputCore", "WindowingPlugin"
+            "ApplicationCore", "InputCore", "WindowingPlugin", "CommonUI", "CommonInput", "EnhancedInput", "GameplayTags"
         });
         if (Target.Platform == UnrealTargetPlatform.Win64)
         {

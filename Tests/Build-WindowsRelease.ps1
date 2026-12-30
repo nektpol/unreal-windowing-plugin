@@ -50,10 +50,14 @@ Compress-Archive -LiteralPath $package -DestinationPath $pluginZip
 
 $sample = Join-Path $OutputRoot 'WindowingPluginSample'
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Sample') -Destination $sample -Recurse
+$samplePlugins = Join-Path $sample 'Plugins'
+New-Item -ItemType Directory -Path $samplePlugins -Force | Out-Null
+Copy-Item -LiteralPath (Join-Path $plugin 'Integrations/WindowingCommonUI') -Destination $samplePlugins -Recurse
 Copy-Item -LiteralPath (Join-Path $plugin 'LICENSE') -Destination $sample
 @(
     'Extract the Win64 plugin ZIP.'
     'Place its WindowingPlugin folder under this sample project''s Plugins directory.'
+    'The sample already includes the WindowingCommonUI companion plugin for its CommonUI routing tests.'
     'Open WindowingM1.uproject in Unreal Engine 5.8 and build when prompted.'
     'The sample is a C++ acceptance harness. The plugin README links to the public usage guide.'
 ) | Set-Content -LiteralPath (Join-Path $sample 'README.txt')

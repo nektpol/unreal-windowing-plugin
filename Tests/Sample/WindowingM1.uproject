@@ -5,6 +5,8 @@
     { "Name": "WindowingM1", "Type": "Runtime", "LoadingPhase": "Default" }
   ],
   "Plugins": [
-    { "Name": "WindowingPlugin", "Enabled": true }
+    { "Name": "WindowingPlugin", "Enabled": true },
+    { "Name": "WindowingCommonUI", "Enabled": true },
+    { "Name": "CommonUI", "Enabled": true }
   ]
 }

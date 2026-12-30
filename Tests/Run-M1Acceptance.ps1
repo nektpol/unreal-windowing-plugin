@@ -25,6 +25,7 @@ Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Sample') -Destination $sample -
 $pluginsDirectory = Join-Path $sample 'Plugins'
 $pluginCopy = Join-Path $pluginsDirectory 'WindowingPlugin'
 New-Item -ItemType Directory -Path $pluginsDirectory -Force | Out-Null
+Copy-Item -LiteralPath (Join-Path $pluginRoot 'Integrations/WindowingCommonUI') -Destination $pluginsDirectory -Recurse
 if ($PluginPackage) {
     $candidate = (Resolve-Path -LiteralPath $PluginPackage).Path
     if (!(Test-Path -LiteralPath (Join-Path $candidate 'WindowingPlugin.uplugin') -PathType Leaf)) {
@@ -42,7 +43,7 @@ $project = Join-Path $sample 'WindowingM1.uproject'
 Write-Host "M1 output and reports: $OutputRoot"
 
 $scenarios = @('lifecycle', 'shutdown', 'registration-rollback', 'm71')
-if ($IncludeDocking) { $scenarios += @('m51', 'm52', 'm535', 'm543', 'm544', 'm72', 'm73') }
+if ($IncludeDocking) { $scenarios += @('m51', 'm52', 'm535', 'm543', 'm544', 'm72', 'm73', 'commonui') }
 
 foreach ($config in $Configuration) {
     $archive = Join-Path $OutputRoot $config

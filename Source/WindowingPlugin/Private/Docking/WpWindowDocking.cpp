@@ -306,7 +306,7 @@ FWpWindowResult FWpWindowLifetimeService::GroupFloatingPanels(
     FWpWindowCreateOptions Options = TargetEntry->CreateOptions;
     Options.Title = Group->Title;
     Candidate->Construct(Options, Group->Frame.Root.ToSharedRef(),
-        MakeTransferCloseCallback(Group->Id, true, Closed));
+        MakeTransferCloseCallback(Group->Id, true, Closed), TargetEntry->Record->SessionOwner.Get());
     if (!Candidate->RegisterWindow() || *Closed || !OriginalsReady() ||
         !WpPlacement::Restore(Candidate->GetNativeHandle(), TargetPlacement, Options.MinimumClientSize) ||
         *Closed || !OriginalsReady() || !Candidate->ShowWindow() || *Closed || !OriginalsReady())
@@ -693,7 +693,8 @@ FWpWindowResult FWpWindowLifetimeService::MoveGroup(
         TUniquePtr<FWpNativeWindowHost> Candidate = MakeUnique<FWpNativeWindowHost>();
         FWpWindowCreateOptions Options;
         Options.Title = Group.Title;
-        Candidate->Construct(Options, SNullWidget::NullWidget, MakeTransferCloseCallback(GroupId, true, Closed));
+        Candidate->Construct(Options, SNullWidget::NullWidget, MakeTransferCloseCallback(GroupId, true, Closed),
+            Entries.FindChecked(Group.Children[0])->Record->SessionOwner.Get());
         if (!Candidate->RegisterWindow() || *Closed || !CanMoveGroup(Group) || !Group.Slot.IsValid())
         {
             RetireDockHost(MoveTemp(Candidate), *Closed);
@@ -1066,7 +1067,7 @@ FWpWindowResult FWpWindowLifetimeService::UndockWindow(
         const auto FloatingSlot = SNew(SBox);
         FWpDockFrame FloatingFrame = BuildPanelFrame(SessionId, Handle, FloatingSlot, true);
         Candidate->Construct(Entry->CreateOptions, FloatingFrame.Root.ToSharedRef(),
-            MakeTransferCloseCallback(Handle.Id, false, Closed));
+            MakeTransferCloseCallback(Handle.Id, false, Closed), Entry->Record->SessionOwner.Get());
         if (!Candidate->RegisterWindow() || *Closed || !OriginalIsReady())
         {
             RetireDockHost(MoveTemp(Candidate), *Closed);

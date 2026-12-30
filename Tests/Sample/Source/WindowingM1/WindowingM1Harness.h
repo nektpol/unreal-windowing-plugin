@@ -29,14 +29,16 @@ protected:
 };
 
 UCLASS()
-class UWindowingM1GameInstance final : public UGameInstance
+class UWindowingM1GameInstance : public UGameInstance
 {
     GENERATED_BODY()
+
+    friend class UCommonUIProbeInstance;
 
     void Init() override;
     void Shutdown() override;
 
-    bool TickTests(float DeltaTime);
+    virtual bool TickTests(float DeltaTime);
     bool TickLayoutKeyTest();
     bool TickLayoutCaptureTest();
     bool TickDockingTest();

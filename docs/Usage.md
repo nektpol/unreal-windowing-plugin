@@ -8,6 +8,29 @@ Use **Open Panel Window** with a User Widget class and creation options. On succ
 
 Use **Set Window Title** to change a panel's title and **Request Close Window** to close it. Set a unique placement key if the window should restore its floating bounds on a later open. Each new open creates a fresh widget. A presentation transfer keeps the existing widget.
 
+## Use CommonUI actions in floating windows
+
+1. Copy `Integrations/WindowingCommonUI` from the repository into your project's `Plugins` folder beside `WindowingPlugin`. The release sample ZIP already includes the companion.
+2. Enable **WindowingPlugin CommonUI** in the project and rebuild. The companion targets Unreal Engine 5.8 on Win64.
+3. Configure the project's game viewport client to use `CommonGameViewportClient` or a subclass for docked CommonUI input. If you have a custom class, use that subclass in the configuration below.
+
+```ini
+[/Script/Engine.Engine]
+GameViewportClientClassName=/Script/CommonUI.CommonGameViewportClient
+```
+
+Open the panel with **Open Panel Window** and pass the local player's controller as the owning player. Activate the `CommonActivatableWidget` through your project's CommonUI flow and give a widget in the panel keyboard or gamepad focus. Docked and redocked panels route through the game viewport. A standalone floating panel or a panel in a floating group forwards unhandled key presses, repeats, and releases to the owning player's CommonUI action router when its active widget is in that native window.
+
+### Run the CommonUI regression
+
+From the repository root in PowerShell, run the acceptance suite with docking enabled.
+
+```powershell
+.\Tests\Run-M1Acceptance.ps1 -Configuration Development -IncludeDocking
+```
+
+The runner prints the report directory. Check `Development-commonui.txt` for `PASS`. The scenario sends simulated keyboard and gamepad events through Slate and verifies navigation, focused button activation, and a single registered callback per press and release while docked, floating, redocked, and in a floating group. Its sample configuration uses **TriggerClick** and `CommonUI.ShouldVirtualAcceptSimulateMouseButton=0` for direct gamepad button activation.
+
 ## Identify panels with layout keys
 
 Set **Layout Key** in the creation options to a stable Name such as `Tool.Inventory`. Use **Find Window By Layout Key** to resolve the current open handle and **Get Window Layout Key** to read an open panel's key. Docking, undocking, and renaming preserve the key. After closing and reopening a panel with the same key, lookup returns its new handle.
