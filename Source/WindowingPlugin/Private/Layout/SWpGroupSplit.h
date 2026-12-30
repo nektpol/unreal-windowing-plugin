@@ -18,7 +18,8 @@ SLATE_END_ARGS()
 
 SWpGroupSplit();
 	void Construct(const FArguments& Args);
-	void AddPanel(FGuid Id, const TSharedRef<SWidget>& Widget, bool bCollapsed);
+	void AddPanel(FGuid Id, const TSharedRef<SWidget>& Widget, bool bCollapsed, double Weight = 1.0);
+	void AddBranch(const TSharedRef<SWpGroupSplit>& Branch, double Weight);
 	bool ContainsPanel(FGuid Id) const;
 	bool InsertPanelBeside(FGuid TargetId, FGuid NewId, const TSharedRef<SWidget>& NewWidget, bool bNewCollapsed, bool bHorizontalDrop, bool bInsertBefore);
 	void RemovePanel(FGuid Id);

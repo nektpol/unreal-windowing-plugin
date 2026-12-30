@@ -47,6 +47,11 @@ bool UWpDockWorkspace::UsesDockLayoutPanel(const UWpDockLayoutPanel& Layout) con
 		IsValid(BottomDock.Get()) && BottomDock->GetParent() == &Layout;
 }
 
+UWpDockLayoutPanel* UWpDockWorkspace::FindDockLayoutPanel()
+{
+	return const_cast<UWpDockLayoutPanel*>(static_cast<const UWpDockWorkspace*>(this)->FindDockLayoutPanel());
+}
+
 const UWpDockLayoutPanel* UWpDockWorkspace::FindDockLayoutPanel() const
 {
 	const auto* Layout = LeftDock ? Cast<UWpDockLayoutPanel>(LeftDock->GetParent()) : nullptr;

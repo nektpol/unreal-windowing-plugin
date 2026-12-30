@@ -304,6 +304,8 @@ bool UWindowingM1GameInstance::TickTests(float)
 {
     if (Scenario == TEXT("m71")) { return TickLayoutKeyTest(); }
     if (Scenario == TEXT("m72") || Scenario == TEXT("m73")) { return TickLayoutCaptureTest(); }
+    if (Scenario == TEXT("m74")) { return TickLayoutRestoreTest(); }
+    if (Scenario == TEXT("m74-rollback")) { return TickLayoutRestoreRollbackTest(); }
     if (Scenario == TEXT("m51")) { return TickDockingTest(); }
     if (Scenario == TEXT("m52") || Scenario == TEXT("m535")) { return TickCollapseTest(); }
     if (Scenario == TEXT("m543")) { return TickFloatingGroupTest(); }
@@ -620,6 +622,195 @@ bool UWindowingM1GameInstance::TickLayoutCaptureTest()
     return false;
 }
 
+FWpWindowHandle UWindowingM1GameInstance::OpenLayoutPanel(const TCHAR* Title, FName Key)
+{
+    FWpWindowCreateOptions Options;
+    Options.Title = FText::FromString(Title);
+    Options.LayoutKey = Key;
+    FWpWindowHandle Handle;
+    const auto Result = GetSubsystem<UWpWindowingSubsystem>()->OpenWidgetWindow(
+        UWindowingM1Widget::StaticClass(), Options, nullptr, Handle);
+    Expect(Result.IsSuccess(), FString::Printf(TEXT("Open %s. %s"), Title, *Result.Message));
+    return Handle;
+}
+
+void UWindowingM1GameInstance::OnLayoutPanelRequested(FName Key)
+{
+    Expect(Key == FName(TEXT("Restore.B")), TEXT("The host receives the missing stable key."));
+    B = OpenLayoutPanel(TEXT("M74 B reopened"), Key);
+}
+
+bool UWindowingM1GameInstance::TickLayoutRestoreTest()
+{
+    auto* Subsystem = GetSubsystem<UWpWindowingSubsystem>();
+    if (Phase == EPhase::Start)
+    {
+        Deadline = FPlatformTime::Seconds() + 20.0;
+        auto* Workspace = CreateWidget<UWindowingM51Workspace>(this);
+        Workspace->bUseDockLayout = true;
+        Workspace->AddToViewport();
+        auto* Layout = Cast<UWpDockLayoutPanel>(Workspace->GetRootWidget());
+        if (!Expect(Layout && Subsystem->RegisterDockWorkspace(Workspace).IsSuccess(),
+            TEXT("Register the restore workspace.")))
+        {
+            Finish();
+            return false;
+        }
+        Layout->SetPreferredDockSizes(FVector2D(210, 230), FVector2D(190, 160));
+        Layout->SetTopOwnsRightCorner(true);
+        Subsystem->OnWindowOpened.AddDynamic(this, &ThisClass::OnOpened);
+        Subsystem->OnWindowClosed.AddDynamic(this, &ThisClass::OnClosed);
+        A = OpenLayoutPanel(TEXT("M74 A"), FName(TEXT("Restore.A")));
+        B = OpenLayoutPanel(TEXT("M74 B"), FName(TEXT("Restore.B")));
+        C = OpenLayoutPanel(TEXT("M74 C"), FName(TEXT("Restore.C")));
+        D = OpenLayoutPanel(TEXT("M74 D"), FName(TEXT("Restore.D")));
+        WidgetB = Cast<UWindowingM1Widget>(Subsystem->GetWidgetFromHandle(A));
+        if (WidgetB.IsValid())
+        {
+            WidgetB->Clicks = 17;
+        }
+
+        Expect(Subsystem->DockWindow(A, EWpDockSide::Top).IsSuccess() &&
+            Subsystem->DockWindow(B, EWpDockSide::Top).IsSuccess() &&
+            Subsystem->NestAdjacentDockPanels(A, B).IsSuccess() &&
+            Subsystem->SetWindowCollapsed(B, true).IsSuccess() &&
+            Subsystem->DockWindow(C, EWpDockSide::Right).IsSuccess() &&
+            Subsystem->SetWindowCollapsed(C, true).IsSuccess(),
+            TEXT("Create nested docks for the preset."));
+        const FGuid CGroup = Subsystem->GetWindowPresentation(C).GroupId;
+        Expect(Subsystem->UndockGroup(CGroup).IsSuccess(), TEXT("Save C as a floating group."));
+        if (auto Floating = FindWindow(TEXT("M74 D")))
+        {
+            Floating->Maximize();
+        }
+        else
+        {
+            Expect(false, TEXT("Find the individual panel before saving."));
+        }
+
+        LayoutPresetName = TEXT("M74 Restore ") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
+        const auto Saved = Subsystem->SaveWorkspaceLayoutPreset(LayoutPresetName);
+        Expect(Saved.IsSuccess(), Saved.Message);
+        Expect(Subsystem->UndockGroup(Subsystem->GetWindowPresentation(A).GroupId).IsSuccess() &&
+            Subsystem->DockGroup(CGroup).IsSuccess() &&
+            Subsystem->DockWindow(D, EWpDockSide::Bottom).IsSuccess(),
+            TEXT("Move the saved panels to different presentations."));
+        PreviousCycle = OpenLayoutPanel(TEXT("M74 unrelated"), NAME_None);
+        Expect(Subsystem->DockWindow(PreviousCycle, EWpDockSide::Top).IsSuccess(),
+            TEXT("Occupy the saved dock edge with an unrelated panel."));
+        Layout->SetPreferredDockSizes(FVector2D(120, 110), FVector2D(60, 200));
+        Layout->SetTopOwnsRightCorner(false);
+        Close(B);
+        Phase = EPhase::InitialCloses;
+        if (!Failures.IsEmpty())
+        {
+            Finish();
+            return false;
+        }
+        return true;
+    }
+
+    if (Subsystem->GetWindowState(B) != EWpWindowState::Invalid)
+    {
+        if (FPlatformTime::Seconds() < Deadline)
+        {
+            return true;
+        }
+        Expect(false, TEXT("Timed out waiting for B to close."));
+        Finish();
+        return false;
+    }
+
+    TArray<FName> Missing;
+    const FGuid OriginalGroup = Subsystem->GetWindowPresentation(A).GroupId;
+    const FWpWindowResult Incomplete = Subsystem->ApplyWorkspaceLayoutPreset(LayoutPresetName, Missing);
+    Expect(Incomplete.Code == EWpWindowResultCode::NotFound &&
+        Missing == TArray<FName>{FName(TEXT("Restore.B"))} &&
+        Subsystem->GetWindowPresentation(A).GroupId == OriginalGroup &&
+        Subsystem->GetWindowPresentation(PreviousCycle).Mode == EWpWindowPresentationMode::Docked,
+        TEXT("Missing panels leave existing presentations in place."));
+
+    const auto OldHandle = B;
+    Subsystem->OnLayoutPanelRequested.AddDynamic(this, &ThisClass::OnLayoutPanelRequested);
+    const auto Applied = Subsystem->ApplyWorkspaceLayoutPreset(LayoutPresetName, Missing);
+    Expect(Applied.IsSuccess() && Missing.IsEmpty(), Applied.Message);
+    const auto AView = Subsystem->GetWindowPresentation(A);
+    const auto BView = Subsystem->GetWindowPresentation(B);
+    Expect(B.IsValid() && B.Id != OldHandle.Id && AView.Mode == EWpWindowPresentationMode::Docked &&
+        AView.Side == EWpDockSide::Top && AView.GroupId == BView.GroupId && BView.bCollapsed,
+        TEXT("The host reopens B and the restore places it beside A."));
+    Expect(Subsystem->GetWindowPresentation(C).Mode == EWpWindowPresentationMode::InFloatingGroup &&
+        Subsystem->GetWindowPresentation(D).Mode == EWpWindowPresentationMode::Floating &&
+        Subsystem->GetWindowPresentation(PreviousCycle).Mode == EWpWindowPresentationMode::InFloatingGroup,
+        TEXT("Restore floating presentations and keep the unrelated panel available."));
+    Expect(WidgetB.IsValid() && Subsystem->GetWidgetFromHandle(A) == WidgetB.Get() &&
+        WidgetB->Clicks == 17 && Opened.Num() == 6 && Closed.Num() == 1,
+        TEXT("Reused panels keep their handles, widgets, contents, and lifecycle."));
+
+    FWpWorkspaceLayoutSnapshot Restored;
+    Expect(Subsystem->CaptureWorkspaceLayout(Restored).IsSuccess() &&
+        Restored.bTopOwnsRightCorner && Restored.PreferredSideWidths == FVector2D(210, 230) &&
+        Restored.PreferredRowHeights == FVector2D(190, 160) && Restored.Groups.Num() == 2 &&
+        Restored.Groups[0].Nodes.Num() == 4 &&
+        Restored.Groups[0].Nodes[1].Weight == 2.0 &&
+        Restored.Groups[0].Nodes[1].ParentIndex == 0 &&
+        !Restored.Groups[0].Nodes[1].bHorizontal &&
+        Restored.FloatingPanels.Num() == 1 && Restored.FloatingPanels[0].Placement.bMaximized,
+        TEXT("Restore split structure, preferences, corner ownership, and maximized state."));
+    Expect(Subsystem->DockGroup(Subsystem->GetWindowPresentation(C).GroupId).IsSuccess() &&
+        Subsystem->GetWindowPresentation(C).bCollapsed,
+        TEXT("Restoring a floating group preserves an existing panel's dock collapse preference."));
+    Finish();
+    return false;
+}
+
+bool UWindowingM1GameInstance::TickLayoutRestoreRollbackTest()
+{
+    auto* Subsystem = GetSubsystem<UWpWindowingSubsystem>();
+    auto* Workspace = CreateWidget<UWindowingM51Workspace>(this);
+    Workspace->AddToViewport();
+    Expect(Subsystem->RegisterDockWorkspace(Workspace).IsSuccess(), TEXT("Register the complete workspace."));
+    A = OpenLayoutPanel(TEXT("M74 rollback A"), FName(TEXT("Rollback.A")));
+    B = OpenLayoutPanel(TEXT("M74 rollback B"), FName(TEXT("Rollback.B")));
+    C = OpenLayoutPanel(TEXT("M74 rollback C"), FName(TEXT("Rollback.C")));
+    Expect(Subsystem->DockWindow(A, EWpDockSide::Left).IsSuccess() &&
+        Subsystem->DockWindow(B, EWpDockSide::Right).IsSuccess(), TEXT("Create the two saved edges."));
+    LayoutPresetName = TEXT("M74 Rollback ") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
+    const auto Saved = Subsystem->SaveWorkspaceLayoutPreset(LayoutPresetName);
+    Expect(Saved.IsSuccess(), Saved.Message);
+    const auto AGroup = Subsystem->GetWindowPresentation(A).GroupId;
+    const auto BGroup = Subsystem->GetWindowPresentation(B).GroupId;
+    Expect(Subsystem->UndockGroup(AGroup).IsSuccess() && Subsystem->UndockGroup(BGroup).IsSuccess(),
+        TEXT("Float both groups before replacing the workspace."));
+    Expect(Subsystem->UnregisterDockWorkspace(Workspace).IsSuccess(), TEXT("Unregister the complete workspace."));
+    Workspace->RemoveFromParent();
+
+    auto* Incomplete = CreateWidget<UWindowingM51Workspace>(this);
+    Incomplete->bOmitRightDock = true;
+    Incomplete->AddToViewport();
+    Expect(Subsystem->RegisterDockWorkspace(Incomplete).IsSuccess(), TEXT("Register a workspace with no Right slot."));
+    const auto* OriginalA = Subsystem->GetWidgetFromHandle(A);
+    const auto* OriginalB = Subsystem->GetWidgetFromHandle(B);
+    const auto* OriginalC = Subsystem->GetWidgetFromHandle(C);
+    Subsystem->OnWindowPresentationChanged.AddDynamic(this, &ThisClass::OnPresentationChanged);
+    TArray<FName> Missing;
+    const auto Applied = Subsystem->ApplyWorkspaceLayoutPreset(LayoutPresetName, Missing);
+    Expect(Applied.Code == EWpWindowResultCode::DockAttachmentFailed &&
+        Incomplete->GetLeftDockChildCount() == 0 && PresentationChanges == 0,
+        TEXT("A failed destination removes the staged slot without broadcasting partial transfers."));
+    const auto AView = Subsystem->GetWindowPresentation(A);
+    const auto BView = Subsystem->GetWindowPresentation(B);
+    Expect(AView.GroupId == AGroup && AView.Mode == EWpWindowPresentationMode::InFloatingGroup &&
+        BView.GroupId == BGroup && BView.Mode == EWpWindowPresentationMode::InFloatingGroup &&
+        OriginalA && OriginalB && Subsystem->GetWidgetFromHandle(A) == OriginalA &&
+        Subsystem->GetWidgetFromHandle(B) == OriginalB && OriginalC &&
+        Subsystem->GetWidgetFromHandle(C) == OriginalC &&
+        Subsystem->GetWindowPresentation(C).Mode == EWpWindowPresentationMode::Floating,
+        TEXT("The failure preserves the original group and floating hosts and widgets."));
+    Finish();
+    return false;
+}
+
 void UWindowingM1GameInstance::OpenInitialWindows()
 {
     UWpWindowingSubsystem* Subsystem = GetSubsystem<UWpWindowingSubsystem>();
@@ -885,6 +1076,11 @@ void UWindowingM1GameInstance::Finish()
     FPlatformMisc::RequestExitWithStatus(false, Saved && Failures.IsEmpty() ? 0 : 1);
 }
 
+int32 UWindowingM51Workspace::GetLeftDockChildCount() const
+{
+    return LeftDock ? LeftDock->GetChildrenCount() : 0;
+}
+
 TSharedRef<SWidget> UWindowingM51Workspace::RebuildWidget()
 {
     if (bUseDockLayout)
@@ -908,10 +1104,13 @@ TSharedRef<SWidget> UWindowingM51Workspace::RebuildWidget()
     TopDock = WidgetTree->ConstructWidget<UHorizontalBox>();
     BottomDock = WidgetTree->ConstructWidget<UHorizontalBox>();
     LeftDock = WidgetTree->ConstructWidget<UVerticalBox>();
-    RightDock = WidgetTree->ConstructWidget<UVerticalBox>();
+    RightDock = bOmitRightDock ? nullptr : WidgetTree->ConstructWidget<UVerticalBox>();
     Root->AddChild(TopDock);
     Root->AddChild(LeftDock);
-    Root->AddChild(RightDock);
+    if (RightDock)
+    {
+        Root->AddChild(RightDock);
+    }
     Root->AddChild(BottomDock);
     WidgetTree->RootWidget = Root;
     return Super::RebuildWidget();

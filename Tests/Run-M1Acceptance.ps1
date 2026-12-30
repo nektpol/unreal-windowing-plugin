@@ -43,7 +43,7 @@ $project = Join-Path $sample 'WindowingM1.uproject'
 Write-Host "M1 output and reports: $OutputRoot"
 
 $scenarios = @('lifecycle', 'shutdown', 'registration-rollback', 'm71')
-if ($IncludeDocking) { $scenarios += @('m51', 'm52', 'm535', 'm543', 'm544', 'm72', 'm73', 'commonui') }
+if ($IncludeDocking) { $scenarios += @('m51', 'm52', 'm535', 'm543', 'm544', 'm72', 'm73', 'm74', 'm74-rollback', 'commonui') }
 
 foreach ($config in $Configuration) {
     $archive = Join-Path $OutputRoot $config

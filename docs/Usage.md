@@ -57,6 +57,14 @@ Use the **Wp Windowing Subsystem** nodes to work with named presets.
 
 Names are case-insensitive, and the nodes trim surrounding whitespace. Presets are shared by GameInstances in the same project and stored in versioned JSON at `Saved/WindowingPlugin/WorkspaceLayouts.json`. Reads validate the file and layout before returning data. An invalid file or unsupported version returns an error and stays on disk unchanged.
 
+## Apply a saved layout during play
+
+Register the workspace before restoring a preset with docked groups. A preset captured with a **Dock Layout Panel** also needs that panel to restore the preferred sizes and corner ownership.
+
+Bind **On Layout Panel Requested** on the **Wp Windowing Subsystem** before calling **Apply Workspace Layout Preset**. The event provides a layout key. Choose the associated widget class in the host, then use **Open Panel Window** with that key in the creation options. Opening it synchronously lets the same apply call continue. If opening takes longer, use **Out Missing Keys** from the **Not Found** result and retry after those panels finish opening. Panels the host opens while handling the event remain open if the apply fails.
+
+On success, existing keyed panels keep their handles and widgets. Restored groups receive new group IDs, which you can read from **On Window Presentation Changed**. If an unrelated group occupies a required dock edge, its remaining panels move together into a floating group. If a destination cannot be prepared, existing panel presentations and dock preferences stay in place.
+
 ## Configure a dock workspace
 
 Create a Widget Blueprint derived from **Wp Dock Workspace**. The inherited bindings require **LeftDock** and **RightDock** to be Vertical Boxes, and **TopDock** and **BottomDock** to be Horizontal Boxes. Leave the four boxes empty in the Designer.

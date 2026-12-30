@@ -41,6 +41,8 @@ class UWindowingM1GameInstance : public UGameInstance
     virtual bool TickTests(float DeltaTime);
     bool TickLayoutKeyTest();
     bool TickLayoutCaptureTest();
+    bool TickLayoutRestoreTest();
+    bool TickLayoutRestoreRollbackTest();
     bool TickDockingTest();
     bool TickCollapseTest();
     bool TickFloatingGroupTest();
@@ -55,6 +57,7 @@ class UWindowingM1GameInstance : public UGameInstance
     void Finish();
     bool Expect(bool Condition, const FString& Message);
     FWpWindowHandle Open(UWpWindowingSubsystem* Subsystem, const TCHAR* Title);
+    FWpWindowHandle OpenLayoutPanel(const TCHAR* Title, FName Key);
     void Close(FWpWindowHandle Handle);
 
     UFUNCTION()
@@ -66,6 +69,9 @@ class UWindowingM1GameInstance : public UGameInstance
     UFUNCTION()
     void OnPresentationChanged(FWpWindowHandle Handle, FWpWindowPresentation Presentation);
 
+    UFUNCTION()
+    void OnLayoutPanelRequested(FName Key);
+
     int32 PresentationChanges = 0;
 
     enum class EPhase : uint8
@@ -76,12 +82,14 @@ class UWindowingM1GameInstance : public UGameInstance
     FTSTicker::FDelegateHandle TickHandle;
     FString ReportPath;
     FString Scenario;
+    FString LayoutPresetName;
     TArray<FString> Failures;
     TArray<FWpWindowHandle> Opened;
     TArray<FWpWindowClosedEvent> Closed;
     FWpWindowHandle A;
     FWpWindowHandle B;
     FWpWindowHandle C;
+    FWpWindowHandle D;
     FWpWindowHandle PreviousCycle;
     FWpWindowHandle CloseFromOpened;
     FWpWindowHandle CloseFromClosed;
@@ -101,6 +109,8 @@ class UWindowingM51Workspace final : public UWpDockWorkspace
     GENERATED_BODY()
 public:
     bool bUseDockLayout = false;
+    bool bOmitRightDock = false;
+    int32 GetLeftDockChildCount() const;
 
 protected:
     TSharedRef<SWidget> RebuildWidget() override;

@@ -55,6 +55,10 @@ public:
 	FWpWindowHandle FindWindowByLayoutKey(const FGuid& SessionId, FName LayoutKey) const;
 	FName GetWindowLayoutKey(const FGuid& SessionId, FWpWindowHandle Handle) const;
 	FWpWindowResult CaptureWorkspaceLayout(const FGuid& SessionId, FWpWorkspaceLayoutSnapshot& OutSnapshot) const;
+	FWpWindowResult CheckWorkspaceLayoutDestination(const FGuid& SessionId,
+		const FWpWorkspaceLayoutSnapshot& Snapshot) const;
+	FWpWindowResult ApplyWorkspaceLayout(const FGuid& SessionId, UWpWindowingSubsystem& Sink,
+		const FWpWorkspaceLayoutSnapshot& Snapshot);
 
 	FWpWindowResult RenameDockGroup(const FGuid& SessionId, FGuid GroupId, const FText& Title);
 	FWpWindowResult SetWindowCollapsed(const FGuid& SessionId, FWpWindowHandle Handle, bool bCollapsed);

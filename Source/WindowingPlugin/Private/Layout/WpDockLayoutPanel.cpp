@@ -536,6 +536,17 @@ void UWpDockLayoutPanel::GetPreferredDockSizes(FVector2D& OutSideWidths, FVector
     OutRowHeights = FVector2D(NonNegative(PreferredRowHeights.X), NonNegative(PreferredRowHeights.Y));
 }
 
+void UWpDockLayoutPanel::SetPreferredDockSizes(FVector2D SideWidths, FVector2D RowHeights)
+{
+    PreferredSideWidths = SideWidths;
+    PreferredRowHeights = RowHeights;
+    if (LayoutPanel)
+    {
+        LayoutPanel->CancelResize();
+        LayoutPanel->SetSizes(CenterMinimum, PreferredSideWidths, PreferredRowHeights);
+    }
+}
+
 bool UWpDockLayoutPanel::IsPointInCenter(FVector2D Screen) const
 {
     return LayoutPanel && LayoutPanel->IsPointInCenter(Screen);

@@ -9,6 +9,7 @@
 #include "WpDockWorkspace.h"
 #include "Presentation/WpHeaderAppearanceState.h"
 #include "Presentation/WpHeaderAppearanceStorage.h"
+#include "Templates/UnrealTemplate.h"
 
 static FWpWindowLifetimeService* WpGetWindowLifetimeService()
 {
@@ -507,6 +508,85 @@ FWpWindowResult UWpWindowingSubsystem::ReadWorkspaceLayoutPreset(
 		return WpWindowingSubsystemPrivate::Unavailable();
 	}
 	return WpWorkspaceLayoutPresets::Read(WpWorkspaceLayoutPresets::DefaultPath(), Name, OutSnapshot);
+}
+
+FWpWindowResult UWpWindowingSubsystem::ApplyWorkspaceLayoutPreset(
+	const FString& Name, TArray<FName>& OutMissingKeys)
+{
+	OutMissingKeys.Reset();
+	if (!IsInGameThread())
+	{
+		return WpWindowingSubsystemPrivate::WrongThread();
+	}
+	if (bApplyingWorkspaceLayout)
+	{
+		return WpWindowingSubsystemPrivate::MakeResult(EWpWindowResultCode::PresentationTransferInProgress,
+			TEXT("A workspace layout is already being applied."));
+	}
+
+	FWpWorkspaceLayoutSnapshot Snapshot;
+	const FWpWindowResult Loaded = ReadWorkspaceLayoutPreset(Name, Snapshot);
+	if (!Loaded.IsSuccess())
+	{
+		return Loaded;
+	}
+
+	const FWpWindowLifetimeService* CurrentService = WpGetWindowLifetimeService();
+	if (!CurrentService)
+	{
+		return WpWindowingSubsystemPrivate::Unavailable();
+	}
+	const FWpWindowResult Destination = CurrentService->CheckWorkspaceLayoutDestination(SessionId, Snapshot);
+	if (!Destination.IsSuccess())
+	{
+		return Destination;
+	}
+
+	TGuardValue<bool> Applying(bApplyingWorkspaceLayout, true);
+	const FGuid RequestSession = SessionId;
+	TArray<FName> Keys;
+	for (const FWpLayoutGroup& Group : Snapshot.Groups)
+	{
+		for (const FWpLayoutSplitNode& Node : Group.Nodes)
+		{
+			if (!Node.LayoutKey.IsNone())
+			{
+				Keys.Add(Node.LayoutKey);
+			}
+		}
+	}
+	for (const FWpLayoutFloatingPanel& Panel : Snapshot.FloatingPanels)
+	{
+		Keys.Add(Panel.LayoutKey);
+	}
+	for (const FName Key : Keys)
+	{
+		if (!FindWindowByLayoutKey(Key).IsValid())
+		{
+			OnLayoutPanelRequested.Broadcast(Key);
+			if (bDeinitializing || SessionId != RequestSession || IsEngineExitRequested())
+			{
+				return WpWindowingSubsystemPrivate::Unavailable();
+			}
+		}
+	}
+	for (const FName Key : Keys)
+	{
+		if (!FindWindowByLayoutKey(Key).IsValid())
+		{
+			OutMissingKeys.Add(Key);
+		}
+	}
+	if (!OutMissingKeys.IsEmpty())
+	{
+		return WpWindowingSubsystemPrivate::MakeResult(EWpWindowResultCode::NotFound,
+			TEXT("Some layout panels are missing. Open them with their layout keys and retry."));
+	}
+	if (FWpWindowLifetimeService* Service = WpGetWindowLifetimeService())
+	{
+		return Service->ApplyWorkspaceLayout(RequestSession, *this, Snapshot);
+	}
+	return WpWindowingSubsystemPrivate::Unavailable();
 }
 
 FWpWindowResult UWpWindowingSubsystem::OpenWidgetWindowWithWidget(

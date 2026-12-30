@@ -24,6 +24,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(
 	FWpOnWindowPresentationChanged, FWpWindowHandle, Handle,
 	FWpWindowPresentation, Presentation);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FWpOnLayoutPanelRequested, FName, LayoutKey);
 
 UCLASS()
 class WINDOWINGPLUGIN_API UWpWindowingSubsystem : public UGameInstanceSubsystem
@@ -60,6 +61,12 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category="Windowing|Layout")
 	FWpWindowResult ReadWorkspaceLayoutPreset(const FString& Name, FWpWorkspaceLayoutSnapshot& OutSnapshot) const;
+
+	UFUNCTION(BlueprintCallable, Category="Windowing|Layout")
+	FWpWindowResult ApplyWorkspaceLayoutPreset(const FString& Name, TArray<FName>& OutMissingKeys);
+
+	UPROPERTY(BlueprintAssignable, Category="Windowing|Layout")
+	FWpOnLayoutPanelRequested OnLayoutPanelRequested;
 
 	UFUNCTION(BlueprintCallable, Category="Windowing",
 		meta=(DisplayName="Open Panel Window", DeterminesOutputType="WidgetClass", DynamicOutputParam="OutWidget"))
@@ -141,6 +148,7 @@ private:
 
 	FGuid SessionId;
 	bool bDeinitializing = false;
+	bool bApplyingWorkspaceLayout = false;
 
 	void NotifyOpened(FWpWindowHandle Handle);
 	void NotifyClosed(const FWpWindowClosedEvent& Event);

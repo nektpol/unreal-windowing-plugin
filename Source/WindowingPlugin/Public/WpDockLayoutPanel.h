@@ -18,6 +18,7 @@ public:
 
 	bool DoesTopOwnRightCorner() const;
 	void GetPreferredDockSizes(FVector2D& OutSideWidths, FVector2D& OutRowHeights) const;
+	void SetPreferredDockSizes(FVector2D SideWidths, FVector2D RowHeights);
 	bool IsPointInCenter(FVector2D Screen) const;
 	void SetTopOwnsRightCorner(bool bOwnsCorner);
 

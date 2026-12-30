@@ -68,10 +68,27 @@ SWpGroupSplit::FMember SWpGroupSplit::MakeMember(
     return {Id, Clip, Grip, 1.0, bCollapsed, nullptr};
 }
 
-void SWpGroupSplit::AddPanel(FGuid Id, const TSharedRef<SWidget>& Widget, bool bCollapsed)
+void SWpGroupSplit::AddPanel(FGuid Id, const TSharedRef<SWidget>& Widget, bool bCollapsed, double Weight)
 {
     CancelResize();
-    Members.Add(MakeMember(Id, Widget, bCollapsed));
+    FMember& Member = Members.Add_GetRef(MakeMember(Id, Widget, bCollapsed));
+    Member.Weight = Weight;
+    RebuildChildren();
+}
+
+void SWpGroupSplit::AddBranch(const TSharedRef<SWpGroupSplit>& Branch, double Weight)
+{
+    CancelResize();
+    const auto Scroll = SNew(SScrollBox)
+        .Orientation(Branch->bHorizontal ? Orient_Horizontal : Orient_Vertical)
+        .ConsumeMouseWheel(EConsumeMouseWheel::WhenScrollingPossible)
+        + SScrollBox::Slot().FillContentSize(1.f)
+        [
+            Branch
+        ];
+    FMember& Member = Members.Add_GetRef(MakeMember(FGuid::NewGuid(), Scroll, false));
+    Member.Branch = Branch;
+    Member.Weight = Weight;
     RebuildChildren();
 }
 
